@@ -1,4 +1,5 @@
-"""Shared SI configuration for collective-robot-capstone.
+"""
+Shared SI configuration for collective-robot-capstone.
 
 All physics, sensing, mapping, and planning modules operate strictly in
 metres, seconds, and radians. Pixel conversion constants at the bottom
