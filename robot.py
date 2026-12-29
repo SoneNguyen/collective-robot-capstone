@@ -120,9 +120,9 @@ class Robot:
         Returns:
             tuple[float, float]: Position error (Euclidean distance) and heading error (absolute angle difference in radians).
         """
-        tx, ty, t_theta = self.true_pose
-        ex, ey, e_theta = self.est_pose
+        true_x, true_y, true_theta = self.true_pose
+        est_x, est_y, est_theta = self.est_pose
         return (
-            math.hypot(tx - ex, ty - ey),
-            abs(wrap_angle(t_theta - e_theta)),
+            math.hypot(true_x - est_x, true_y - est_y),
+            abs(wrap_angle(true_theta - est_theta)),
         )
