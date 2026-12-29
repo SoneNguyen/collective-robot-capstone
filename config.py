@@ -25,7 +25,7 @@ DEFAULT_SEED: int = 36
 #___________________________________________________________________________________________________________
 # 2. 2D Occupancy Grid & World Dimensions
 # Instantiating a grid of 60 x 40 cells, 
-# each representing a 0.5m x 0.5m area in the world. 
+# each representing a 0.20m x 0.20m area in the world. 
 # The origin of the grid is set at (0, 0) in world coordinates.
 
 # The world dimensions are calculated by multiplying the grid size and cell resolution.
@@ -35,7 +35,7 @@ DEFAULT_SEED: int = 36
 
 GRID_WIDTH: int = 60
 GRID_HEIGHT: int = 40
-CELL_RESOLUTION: float = 0.5
+CELL_RESOLUTION: float = 0.20
 
 ORIGIN_X: float = 0.0
 ORIGIN_Y: float = 0.0
@@ -68,7 +68,7 @@ HALF_WHEELBASE: float = 0.15 # l[m]
 WHEELBASE: float = 2 * HALF_WHEELBASE # 2l[m] = 0.30 [m]
 ROBOT_RADIUS: float = 0.20 # [m]
 
-PHI_DOT_MAX: float = 10.0 # [rad/s]
+PHI_DOT_MAX: float = 20.0 # [rad/s]
 VELOCITY_MAX: float = PHI_DOT_MAX * WHEEL_RADIUS # max velocity = r * phi_dot_max [m/s]
 OMEGA_MAX: float = VELOCITY_MAX / HALF_WHEELBASE # max angular velocity = v_max / l [rad/s]
 
@@ -80,32 +80,34 @@ OMEGA_MAX: float = VELOCITY_MAX / HALF_WHEELBASE # max angular velocity = v_max 
 
 # To determine how close the robot needs to be to consider it has reached the waypoint or goal, two tolerance values are defined
 # These tolerances ensure that the robot can successfully navigate to its target locations without requiring perfect precision:
-# - WAYPOINT_TOLERANCE: The distance tolerance for reaching the next waypoint, set to 0.5 meters.
-# - GOAL_TOLERANCE: The distance tolerance for reaching the goal, also set to 0.5 meters. 
+# - WAYPOINT_TOLERANCE: The distance tolerance for reaching the next waypoint
+# - GOAL_TOLERANCE: The distance tolerance for reaching the goal 
 
 
 START_POSITION: tuple[float, float, float] = (1.0, 1.0, 0.0) # (x[m], y[m], theta[rad])
-GOAL_POSITION: tuple[float, float, float] = (59.0, 39.0, 0.0) # (x[m], y[m], theta[rad])
+GOAL_POSITION: tuple[float, float, float] = (10.8, 6.8, 0.0) # (x[m], y[m], theta[rad])
 
-WAYPOINT_TOLERANCE: float = 0.5 # [m]: distance tolerance for reaching the next waypoint
-GOAL_TOLERANCE: float = 0.5 # [m]: distance tolerance for reaching the goal
+WAYPOINT_TOLERANCE: float = 0.15 # [m]: distance tolerance for reaching the next waypoint
+GOAL_TOLERANCE: float = 0.25 # [m]: distance tolerance for reaching the goal
 
 #___________________________________________________________________________________________________________
 # 5. Exteroceptive Range Sensor (R3)
 
-# The robot is equipped with a 2D range sensor that provides distance measurements to obstacles in the environment. The sensor's characteristics are defined by 5 constants:
-# - SENSOR_MIN_RANGE: The minimum range of the sensor in meters, set to 0.1 to ensure that the sensor can detect nearby obstacles.
-# - SENSOR_MAX_RANGE: The maximum range of the sensor in meters, set to 10.0 to allow the robot to detect obstacles at a reasonable distance.
+# The robot is equipped with a 2D range sensor that provides distance measurements to obstacles in the environment. The sensor's characteristics are defined by 6 constants:
+# - SENSOR_MIN_RANGE: The minimum range of the sensor in meters, set to 0.0 for near-field detection, so no blind spot exists in front of the robot.
+# - SENSOR_MAX_RANGE: The maximum range of the sensor in meters, set to 3.0 to allow the robot to detect obstacles at a reasonable distance.
 # - SENSOR_RAYS: The number of rays in the sensor's field of view, set to 36 to provide a balance between resolution and computational efficiency.
-# - SENSOR_FOV: The field of view of the sensor in radians, set to 2π (360 degrees) to allow the robot to detect obstacles in all directions.
-# - SENSOR_RAY_STEP: The angular step between rays in radians, calculated as SENSOR_FOV divided by SENSOR_RAYS, which determines the angular resolution of the sensor.
+# - SENSOR_FOV: The field of view of the sensor in radians, set to 2π * (360 degrees) to allow the robot to detect obstacles in all directions.
+# - SENSOR_ANGLE_STEP: The angular step between rays in radians, calculated as SENSOR_FOV divided by SENSOR_RAYS, which determines the angular resolution of the sensor.
+# - SENSOR_MARCH_STEP: The step size for ray marching in meters, set to 0.02 to provide a balance between accuracy and computational efficiency when simulating the sensor's measurements.
 
 
-SENSOR_MIN_RANGE: float = 0.1 # [m]
-SENSOR_MAX_RANGE: float = 10.0 # [m]
+SENSOR_MIN_RANGE: float = 0.0 # [m]
+SENSOR_MAX_RANGE: float = 3.0 # [m]
 SENSOR_RAYS: int = 36 
 SENSOR_FOV: float = 2.0 * math.pi # [rad]
-SENSOR_RAY_STEP: float = SENSOR_FOV / SENSOR_RAYS # [rad]
+SENSOR_ANGLE_STEP: float = SENSOR_FOV / SENSOR_RAYS # [rad]
+SENSOR_MARCH_STEP: float = 0.02 # [m]
 
 
 #___________________________________________________________________________________________________________
@@ -128,8 +130,8 @@ ENC_BIAS_LEFT: float = 0.0 # [rad/s]
 
 # The robot's motion planning and control are influenced by several constants that define the configuration space (C-space) and control parameters:
 # - INFLATION_CELLS: The number of cells to inflate obstacles for collision checking, calculated as the ceiling of the ratio of ROBOT_RADIUS to CELL_RESOLUTION. This ensures that the robot maintains a safe distance from obstacles.
-# - UNKNOWN_CELL_COST: The cost assigned to unknown cells in the occupancy grid, set to 1.05. This slightly higher cost encourages the robot to explore unknown areas while still prioritizing known free spaces.
-# - KP_LINEAR: The proportional gain for linear velocity control, set to 1.2. This gain determines how aggressively the robot responds to errors in its linear velocity.
+# - UNKNOWN_CELL_COST: The cost assigned to unknown cells in the occupancy grid, set to 1.05. This slightly higher cost penalizes unknown areas, so A* prefers known-free corridors while still optimistically traversing unknown space when needed.
+# - KP_LINEAR: The proportional gain for linear velocity control, set to 1.2. This map Euclidean distance error to commanded linear velocity, determining how aggressively the robot responds.
 # - KP_ANGULAR: The proportional gain for angular velocity control, set to 2.5. This gain determines how aggressively the robot responds to errors in its heading.
 # - TURN_IN_PLACE_THRESHOLD: The threshold for turning in place, set to 35 degrees (0.6109 radians). If the absolute heading error exceeds this threshold, the robot will turn in place to correct its orientation before moving forward.
 
@@ -151,8 +153,8 @@ TURN_IN_PLACE_THRESHOLD: float = math.radians(35.0) # [rad]
 # - PANEL_HEIGHT_PX: The height of the rendering panel in pixels, calculated as the product of WORLD_HEIGHT and PIXELS_PER_METER.
 # - PANEL_GAP_PX: The gap between rendering panels in pixels, set to 24
 # - HUD_HEIGHT_PX: The height of the heads-up display (HUD) in pixels, set to 72.
-# - WINDOW_W_PX: The total width of the rendering window in pixels, calculated as twice the PANEL_WIDTH_PX plus three times the PANEL_GAP_PX.
-# - WINDOW_H_PX: The total height of the rendering window in pixels, calculated as PANEL_HEIGHT_PX plus HUD_HEIGHT_PX plus twice the PANEL_GAP_PX.
+# - WINDOW_WIDTH_PX: The total width of the rendering window in pixels, calculated as twice the PANEL_WIDTH_PX plus three times the PANEL_GAP_PX.
+# - WINDOW_HEIGHT_PX: The total height of the rendering window in pixels, calculated as PANEL_HEIGHT_PX plus HUD_HEIGHT_PX plus twice the PANEL_GAP_PX.
 
 
 PIXELS_PER_METER: int = 50  
@@ -160,8 +162,8 @@ PANEL_WIDTH_PX: int = int(WORLD_WIDTH * PIXELS_PER_METER)
 PANEL_HEIGHT_PX: int = int(WORLD_HEIGHT * PIXELS_PER_METER)
 PANEL_GAP_PX: int = 24
 HUD_HEIGHT_PX: int = 72
-WINDOW_W_PX: int = PANEL_WIDTH_PX * 2 + PANEL_GAP_PX * 3
-WINDOW_H_PX: int = PANEL_HEIGHT_PX + HUD_HEIGHT_PX + PANEL_GAP_PX * 2
+WINDOW_WIDTH_PX: int = PANEL_WIDTH_PX * 2 + PANEL_GAP_PX * 3
+WINDOW_HEIGHT_PX: int = PANEL_HEIGHT_PX + HUD_HEIGHT_PX + PANEL_GAP_PX * 2
 
 # Occupancy grid colors: white = free, black = occupied, gray = unknown, represented as RGB tuples. These colors are used to visualize the occupancy grid in the simulation.
 COLOR_BG = (30, 34, 42)
