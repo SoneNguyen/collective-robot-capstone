@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 1. Simulation Timing & Determinism
 # The simulation timestep is used to integrate the robot's motion and update the occupancy grid.
 
@@ -19,14 +19,14 @@ import math
 # - DEFAULT_SEED: The random seed for reproducibility.
 
 
-DT: float = 0.05 
-SIM_HZ: int = round(1 / DT) # 1 / 0.05 = 20Hz
+DT: float = 0.05
+SIM_HZ: int = round(1 / DT)  # 1 / 0.05 = 20Hz
 DEFAULT_SEED: int = 36
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 2. 2D Occupancy Grid & World Dimensions
-# Instantiating a grid of 60 x 40 cells, 
-# each representing a 0.20m x 0.20m area in the world. 
+# Instantiating a grid of 60 x 40 cells,
+# each representing a 0.20m x 0.20m area in the world.
 # The origin of the grid is set at (0, 0) in world coordinates.
 
 # The world dimensions are calculated by multiplying the grid size and cell resolution.
@@ -48,13 +48,13 @@ CELL_UNKNOWN: int = -1
 CELL_FREE: int = 0
 CELL_OCCUPIED: int = 1
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 3. Differential-Drive Robot Geometry & Limits (R1)
 # The robot is modeled as a differential-drive system with two wheels.
 
 # The robot's geometry is defined by:
-# - WHEEL_RADIUS: the radius of each wheel in meters. 
-# - HALF_WHEELBASE: half the distance between the two wheels in meters. 
+# - WHEEL_RADIUS: the radius of each wheel in meters.
+# - HALF_WHEELBASE: half the distance between the two wheels in meters.
 # - WHEELBASE: the full distance between the two wheels in meters.
 # - ROBOT_RADIUS: the radius of the robot's circular footprint for collision checking.
 
@@ -64,17 +64,21 @@ CELL_OCCUPIED: int = 1
 # - OMEGA_MAX: the maximum angular velocity of the robot in radians per second, calculated as VELOCITY_MAX divided by HALF_WHEELBASE.
 
 
-WHEEL_RADIUS: float = 0.05 # r[m]
-HALF_WHEELBASE: float = 0.15 # l[m]
-WHEELBASE: float = 2 * HALF_WHEELBASE # 2l[m] = 0.30 [m]
-ROBOT_RADIUS: float = 0.20 # [m]
+WHEEL_RADIUS: float = 0.05  # r[m]
+HALF_WHEELBASE: float = 0.15  # l[m]
+WHEELBASE: float = 2 * HALF_WHEELBASE  # 2l[m] = 0.30 [m]
+ROBOT_RADIUS: float = 0.20  # [m]
 
-PHI_DOT_MAX: float = 20.0 # [rad/s]
-VELOCITY_MAX: float = PHI_DOT_MAX * WHEEL_RADIUS # max velocity = r * phi_dot_max [m/s]
-OMEGA_MAX: float = VELOCITY_MAX / HALF_WHEELBASE # max angular velocity = v_max / l [rad/s]
+PHI_DOT_MAX: float = 20.0  # [rad/s]
+VELOCITY_MAX: float = (
+    PHI_DOT_MAX * WHEEL_RADIUS
+)  # max velocity = r * phi_dot_max [m/s]
+OMEGA_MAX: float = (
+    VELOCITY_MAX / HALF_WHEELBASE
+)  # max angular velocity = v_max / l [rad/s]
 
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 4. Mission Start Pose & Goal (Global Frame I)
 # The robot's initial position and orientation are defined by two constants: START_POSITION and GOAL_POSITION:
 # - START_POSITION, GOAL_POSITION: Both are defined as a tuple containing the x-coordinate, y-coordinate, and heading angle (theta) in radians.
@@ -82,16 +86,26 @@ OMEGA_MAX: float = VELOCITY_MAX / HALF_WHEELBASE # max angular velocity = v_max 
 # To determine how close the robot needs to be to consider it has reached the waypoint or goal, two tolerance values are defined
 # These tolerances ensure that the robot can successfully navigate to its target locations without requiring perfect precision:
 # - WAYPOINT_TOLERANCE: The distance tolerance for reaching the next waypoint
-# - GOAL_TOLERANCE: The distance tolerance for reaching the goal 
+# - GOAL_TOLERANCE: The distance tolerance for reaching the goal
 
 
-START_POSITION: tuple[float, float, float] = (1.0, 1.0, 0.0) # (x[m], y[m], theta[rad])
-GOAL_POSITION: tuple[float, float, float] = (10.8, 6.8, 0.0) # (x[m], y[m], theta[rad])
+START_POSITION: tuple[float, float, float] = (
+    1.0,
+    1.0,
+    0.0,
+)  # (x[m], y[m], theta[rad])
+GOAL_POSITION: tuple[float, float, float] = (
+    10.8,
+    6.8,
+    0.0,
+)  # (x[m], y[m], theta[rad])
 
-WAYPOINT_TOLERANCE: float = 0.15 # [m]: distance tolerance for reaching the next waypoint
-GOAL_TOLERANCE: float = 0.25 # [m]: distance tolerance for reaching the goal
+WAYPOINT_TOLERANCE: float = (
+    0.15  # [m]: distance tolerance for reaching the next waypoint
+)
+GOAL_TOLERANCE: float = 0.20  # [m]: distance tolerance for reaching the goal
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 5. Exteroceptive Range Sensor (R3)
 
 # The robot is equipped with a 2D range sensor that provides distance measurements to obstacles in the environment. The sensor's characteristics are defined by 6 constants:
@@ -103,30 +117,30 @@ GOAL_TOLERANCE: float = 0.25 # [m]: distance tolerance for reaching the goal
 # - SENSOR_MARCH_STEP: The step size for ray marching in meters, set to 0.02 to provide a balance between accuracy and computational efficiency when simulating the sensor's measurements.
 
 
-SENSOR_MIN_RANGE: float = 0.0 # [m]
-SENSOR_MAX_RANGE: float = 3.0 # [m]
-SENSOR_RAYS: int = 36 
-SENSOR_FOV: float = 2.0 * math.pi # [rad]
-SENSOR_ANGLE_STEP: float = SENSOR_FOV / SENSOR_RAYS # [rad]
-SENSOR_MARCH_STEP: float = 0.02 # [m]
+SENSOR_MIN_RANGE: float = 0.0  # [m]
+SENSOR_MAX_RANGE: float = 3.0  # [m]
+SENSOR_RAYS: int = 36
+SENSOR_FOV: float = 2.0 * math.pi  # [rad]
+SENSOR_ANGLE_STEP: float = SENSOR_FOV / SENSOR_RAYS  # [rad]
+SENSOR_MARCH_STEP: float = 0.02  # [m]
 
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 6. Proprioceptive Wheel Encoder Noise Model (R2)
 
 # The robot's wheel encoders are subject to noise and bias, which can affect the accuracy of the robot's motion estimation. The noise model is defined by three constants:
 # - ENC_NOISE_SIGMA_REL: The relative noise standard deviation, set to 0.05 (5% of the wheel angular velocity), which introduces variability in the encoder readings.
 
-# Two of the bias constants are defined to account for systematic offsets in the encoder readings, both set to 0.0 rad/s. 
+# Two of the bias constants are defined to account for systematic offsets in the encoder readings, both set to 0.0 rad/s.
 # These biases can cause the left and right wheel encoders to report slightly different angular velocities than the actual values, which can affect the robot's motion estimation.
 # - ENC_BIAS_RIGHT: The systematic offset on the right wheel encoder
 # - ENC_BIAS_LEFT: The systematic offset on the left wheel encoder
 
-ENC_NOISE_SIGMA_REL: float = 0.05 
-ENC_BIAS_RIGHT: float = 0.0 # [rad/s] 
-ENC_BIAS_LEFT: float = 0.0 # [rad/s] 
+ENC_NOISE_SIGMA_REL: float = 0.05
+ENC_BIAS_RIGHT: float = 0.0  # [rad/s]
+ENC_BIAS_LEFT: float = 0.0  # [rad/s]
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 7. C-Space Planning & Motion Control (R4)
 
 # The robot's motion planning and control are influenced by several constants that define the configuration space (C-space) and control parameters:
@@ -137,16 +151,16 @@ ENC_BIAS_LEFT: float = 0.0 # [rad/s]
 # - TURN_IN_PLACE_THRESHOLD: The threshold for turning in place, set to 35 degrees (0.6109 radians). If the absolute heading error exceeds this threshold, the robot will turn in place to correct its orientation before moving forward.
 
 
-INFLATION_CELLS: int = math.ceil(ROBOT_RADIUS / CELL_RESOLUTION) 
-UNKNOWN_CELL_COST: float = 1.05 
+INFLATION_CELLS: int = math.ceil(ROBOT_RADIUS / CELL_RESOLUTION)
+UNKNOWN_CELL_COST: float = 1.05
 
-KP_LINEAR: float = 1.2  
-KP_ANGULAR: float = 2.5 
-TURN_IN_PLACE_THRESHOLD: float = math.radians(35.0) # [rad]
+KP_LINEAR: float = 1.2
+KP_ANGULAR: float = 2.5
+TURN_IN_PLACE_THRESHOLD: float = math.radians(35.0)  # [rad]
 
-#___________________________________________________________________________________________________________
+# ___________________________________________________________________________________________________________
 # 8. Rendering Constants (ONLY import these in renderer.py)
-# The rendering constants define how the simulation is visualized in pixels. 
+# The rendering constants define how the simulation is visualized in pixels.
 # These constants are used exclusively in the renderer.py module and should not be imported elsewhere to maintain separation between simulation logic and visualization.
 
 # - PIXELS_PER_METER: The number of pixels representing one meter in the simulation, set to 50. This scaling factor allows for a clear and detailed visualization of the robot and its environment.
@@ -158,7 +172,7 @@ TURN_IN_PLACE_THRESHOLD: float = math.radians(35.0) # [rad]
 # - WINDOW_HEIGHT_PX: The total height of the rendering window in pixels, calculated as PANEL_HEIGHT_PX plus HUD_HEIGHT_PX plus twice the PANEL_GAP_PX.
 
 
-PIXELS_PER_METER: int = 50  
+PIXELS_PER_METER: int = 50
 PANEL_WIDTH_PX: int = int(WORLD_WIDTH * PIXELS_PER_METER)
 PANEL_HEIGHT_PX: int = int(WORLD_HEIGHT * PIXELS_PER_METER)
 PANEL_GAP_PX: int = 24
