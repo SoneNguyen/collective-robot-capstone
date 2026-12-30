@@ -63,7 +63,7 @@ class Renderer:
             f"Est: ({resolved_est_pose[0]:.2f}, {resolved_est_pose[1]:.2f})  |  "
             f"Pos Error: {pos_error_m:.2f} m",
             True,
-            config.COLOR_FREE,
+            config.COLOR_HUD_TEXT,
         )
         self.screen.blit(hud_text, (self.gap, 18))
 
@@ -132,7 +132,7 @@ class Renderer:
             px, py = self._to_px(wall.x, wall.y + wall.h, left_x, top_y)
             pygame.draw.rect(
                 self.screen,
-                config.COLOR_OCCUPIED,
+                config.COLOR_WALL,
                 (
                     px,
                     py,
@@ -145,7 +145,7 @@ class Renderer:
             px, py = self._to_px(obs.x, obs.y + obs.h, left_x, top_y)
             pygame.draw.rect(
                 self.screen,
-                config.COLOR_GOAL,
+                config.COLOR_OBSTACLE,
                 (
                     px,
                     py,
@@ -156,7 +156,7 @@ class Renderer:
 
         gx, gy = self._to_px(world.goal_xy[0], world.goal_xy[1], left_x, top_y)
         pygame.draw.circle(
-            self.screen, config.COLOR_PATH, (gx, gy), int(round(0.25 * self.scale))
+            self.screen, config.COLOR_GOAL, (gx, gy), int(round(0.25 * self.scale))
         )
 
         tx, ty, ttheta = true_pose
@@ -166,8 +166,8 @@ class Renderer:
             hx, hy = self._to_px(hit_x, hit_y, left_x, top_y)
             pygame.draw.line(self.screen, config.COLOR_RAY, (trx, try_), (hx, hy), 1)
 
-        self._draw_trail(true_trail, config.COLOR_TRUE_ROBOT, left_x, top_y, width=2)
-        self._draw_trail(est_trail, config.COLOR_EST_ROBOT, left_x, top_y, width=2)
+        self._draw_trail(true_trail, config.COLOR_TRUE_TRAIL, left_x, top_y, width=2)
+        self._draw_trail(est_trail, config.COLOR_EST_TRAIL, left_x, top_y, width=2)
 
         # True pose: filled circle + heading line
         pygame.draw.circle(
@@ -182,7 +182,9 @@ class Renderer:
             left_x,
             top_y,
         )
-        pygame.draw.line(self.screen, config.COLOR_OCCUPIED, (trx, try_), (thx, thy), 3)
+        pygame.draw.line(
+            self.screen, config.COLOR_ROBOT_HEADING, (trx, try_), (thx, thy), 3
+        )
 
         # Estimated pose: outlined circle + heading line
         ex, ey, etheta = est_pose
@@ -201,6 +203,13 @@ class Renderer:
             top_y,
         )
         pygame.draw.line(self.screen, config.COLOR_EST_ROBOT, (erx, ery), (ehx, ehy), 2)
+
+        pygame.draw.rect(
+            self.screen,
+            config.COLOR_PANEL_BORDER,
+            (left_x, top_y, self.panel_w, self.panel_h),
+            1,
+        )
 
     def _draw_map_panel(
         self,
@@ -238,7 +247,7 @@ class Renderer:
                     self.screen, color, (px, py, math.ceil(cell_px), math.ceil(cell_px))
                 )
 
-        self._draw_trail(est_trail, config.COLOR_EST_ROBOT, right_x, top_y, width=2)
+        self._draw_trail(est_trail, config.COLOR_EST_TRAIL, right_x, top_y, width=2)
 
         tx, ty, ttheta = true_pose
         trx, try_ = self._to_px(tx, ty, right_x, top_y)
@@ -275,6 +284,13 @@ class Renderer:
             top_y,
         )
         pygame.draw.line(self.screen, config.COLOR_EST_ROBOT, (erx, ery), (ehx, ehy), 2)
+
+        pygame.draw.rect(
+            self.screen,
+            config.COLOR_PANEL_BORDER,
+            (right_x, top_y, self.panel_w, self.panel_h),
+            1,
+        )
 
     def close(self) -> None:
         """Close the pygame window cleanly."""
