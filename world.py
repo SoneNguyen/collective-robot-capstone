@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -138,3 +139,62 @@ class World:
         closest_x = min(max(cx, rect.x), rect.x + rect.w)
         closest_y = min(max(cy, rect.y), rect.y + rect.h)
         return (cx - closest_x) ** 2 + (cy - closest_y) ** 2 < radius**2
+
+    def cast_rays(
+        self,
+        true_x: float,
+        true_y: float,
+        true_theta: float,
+    ) -> tuple[np.ndarray, list[tuple[float, float]]]:
+        """Cast 2D rangefinder rays from the true pose against walls and obstacles.
+
+        Args:
+            true_x: Robot x coordinate in world frame (m).
+            true_y: Robot y coordinate in world frame (m).
+            true_theta: Robot heading angle in radians.
+
+        Returns:
+            Tuple ``(ranges, hit_points)`` where ``ranges`` has shape
+            ``(SENSOR_RAYS,)`` in metres and ``hit_points`` stores ``(x, y)``
+             endpoint coordinates in world frame.
+        """
+        angles = true_theta + np.linspace(
+            -0.5 * config.SENSOR_FOV,
+            0.5 * config.SENSOR_FOV,
+            config.SENSOR_RAYS,
+            endpoint=False,
+        )
+        ranges = np.full(config.SENSOR_RAYS, config.SENSOR_MAX_RANGE, dtype=np.float64)
+        hit_points: list[tuple[float, float]] = []
+
+        for i, angle in enumerate(angles):
+            cos_a = math.cos(float(angle))
+            sin_a = math.sin(float(angle))
+            dist = config.SENSOR_MARCH_STEP
+            hit_x = true_x + config.SENSOR_MAX_RANGE * cos_a
+            hit_y = true_y + config.SENSOR_MAX_RANGE * sin_a
+
+            while dist <= config.SENSOR_MAX_RANGE:
+                px = true_x + dist * cos_a
+                py = true_y + dist * sin_a
+                if not (
+                    0.0 <= px <= config.WORLD_WIDTH and 0.0 <= py <= config.WORLD_HEIGHT
+                ):
+                    hit_x, hit_y = px, py
+                    ranges[i] = dist
+                    break
+                if self._point_in_any_obstacle(px, py):
+                    hit_x, hit_y = px, py
+                    ranges[i] = dist
+                    break
+                dist += config.SENSOR_MARCH_STEP
+            hit_points.append((hit_x, hit_y))
+
+        return ranges, hit_points
+
+    def _point_in_any_obstacle(self, x: float, y: float) -> bool:
+        """Return True if world point (x, y) lies inside any wall or obstacle."""
+        for rect in (*self.static_walls, *self.obstacles):
+            if rect.x <= x <= rect.x + rect.w and rect.y <= y <= rect.y + rect.h:
+                return True
+        return False
