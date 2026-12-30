@@ -1,3 +1,10 @@
+"""
+Waypoint-following control for a differential-drive robot.
+
+Computes motion commands from the estimated pose and active path, then uses
+inverse kinematics to return left and right wheel angular velocities.
+"""
+
 from __future__ import annotations
 
 import math
