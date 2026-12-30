@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+
 import numpy as np
 
 import config
@@ -46,7 +47,9 @@ class World:
         ]
 
     def _rasterize_wall_grid(self) -> np.ndarray:
-        grid = np.full((self.height_cells, self.width_cells), config.CELL_UNKNOWN, dtype=np.int8)
+        grid = np.full(
+            (self.height_cells, self.width_cells), config.CELL_UNKNOWN, dtype=np.int8
+        )
         for r in range(self.height_cells):
             cy = self.origin_y + (r + 0.5) * self.r_cell
             for c in range(self.width_cells):
@@ -76,9 +79,13 @@ class World:
                 continue
             if self._dist_to_rect(gx, gy, rect) < clear_radius:
                 continue
-            if any(self._rects_overlap(rect, wall, pad=0.45) for wall in self.static_walls):
+            if any(
+                self._rects_overlap(rect, wall, pad=0.45) for wall in self.static_walls
+            ):
                 continue
-            if any(self._rects_overlap(rect, existing, pad=0.35) for existing in placed):
+            if any(
+                self._rects_overlap(rect, existing, pad=0.35) for existing in placed
+            ):
                 continue
             placed.append(rect)
 
@@ -87,7 +94,9 @@ class World:
     def get_wall_grid(self) -> np.ndarray:
         return self.wall_grid.copy()
 
-    def check_collision(self, x: float, y: float, robot_radius: float = config.ROBOT_RADIUS) -> bool:
+    def check_collision(
+        self, x: float, y: float, robot_radius: float = config.ROBOT_RADIUS
+    ) -> bool:
         if (
             x - robot_radius < self.origin_x
             or x + robot_radius > self.origin_x + self.width_m
@@ -123,7 +132,9 @@ class World:
         )
 
     @staticmethod
-    def _circle_rect_overlap(cx: float, cy: float, radius: float, rect: RectObstacle) -> bool:
+    def _circle_rect_overlap(
+        cx: float, cy: float, radius: float, rect: RectObstacle
+    ) -> bool:
         closest_x = min(max(cx, rect.x), rect.x + rect.w)
         closest_y = min(max(cy, rect.y), rect.y + rect.h)
         return (cx - closest_x) ** 2 + (cy - closest_y) ** 2 < radius**2
