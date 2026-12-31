@@ -1,17 +1,16 @@
 """
 Stateful differential-drive robot simulation.
 
-The :class:`Robot` model tracks true and estimated poses, simulates biased
-and noisy wheel-encoder measurements, and updates motion through kinematics.
-Optional collision checks gate true-pose updates while encoder-based pose
-estimation continues. Positions are in metres, angles in radians, and wheel
+Tracks ground-truth and estimated poses, simulates biased and noisy
+wheel-encoder measurements, and advances motion through kinematics. Optional
+collision checks gate true-pose updates while encoder-based dead reckoning
+continues (wheel slip). Positions are in metres, angles in radians, and wheel
 speeds in radians per second.
 """
 
 from __future__ import annotations
 
 import math
-
 from collections.abc import Callable
 
 import numpy as np
@@ -30,6 +29,8 @@ from src.kinematics import forward_kinematics, wrap_angle
 
 
 class Robot:
+    """Differential-drive robot maintaining true pose and odometry belief."""
+
     def __init__(
         self,
         start_position: tuple[float, float, float] = START_POSITION,
@@ -38,15 +39,15 @@ class Robot:
         encoder_bias_left: float = ENC_BIAS_LEFT,
         seed: int = DEFAULT_SEED,
     ) -> None:
-        """
-        Initialize the Robot with its starting position, encoder noise characteristics, and random seed for reproducibility.
+        """Initialize poses, trails, encoder error model, and dedicated RNG.
 
         Args:
-            start_position (tuple[float, float, float]): Initial pose as (x, y, theta) where x and y are in meters and theta is in radians.
-            encoder_noise_sigma_rel (float): Relative standard deviation of encoder noise.
-            encoder_bias_right (float): Constant bias for the right wheel encoder in radians per second.
-            encoder_bias_left (float): Constant bias for the left wheel encoder in radians per second.
-            seed (int): Seed for the random number generator to ensure reproducibility of noise.
+            start_position: Initial ``(x, y, theta)`` in metres and radians.
+            encoder_noise_sigma_rel: Relative std dev of Gaussian noise.
+            encoder_bias_right: Right-wheel encoder bias [rad/s].
+            encoder_bias_left: Left-wheel encoder bias [rad/s].
+            seed: Base seed; offset by +1000 so noise stays independent of
+                the world obstacle layout RNG.
         """
         self.true_pose = start_position
         self.est_pose = start_position
@@ -65,17 +66,20 @@ class Robot:
         dt: float,
         is_collision_free: Callable[[tuple[float, float]], bool] | None = None,
     ) -> bool:
-        """
-        Update the robot's true and estimated poses based on wheel velocities and time step.
+        """Advance true and estimated poses by one timestep.
+
+        If ``is_collision_free`` rejects the candidate true position, the
+        true pose remains fixed while encoders still integrate commanded
+        wheel rates (modeling wheel slip on contact).
 
         Args:
-            phi_dot_l (float): Left wheel angular velocity in radians per second.
-            phi_dot_r (float): Right wheel angular velocity in radians per second.
-            dt (float): Time step in seconds.
-            is_collision_free (Callable[[tuple[float, float]], bool] | None): Optional function to check for collisions at a given position.
+            phi_dot_l: Commanded left wheel rate [rad/s].
+            phi_dot_r: Commanded right wheel rate [rad/s].
+            dt: Timestep duration [s].
+            is_collision_free: Optional predicate checking ``(x, y)`` safety.
 
         Returns:
-            bool: True if the step was successful (no collision), False if a collision occurred.
+            True if the true pose moved, False if blocked by a collision.
         """
         candidate = forward_kinematics(
             phi_dot_l, phi_dot_r, dt, self.true_pose
@@ -92,14 +96,11 @@ class Robot:
         return moved
 
     def pose_error(self) -> tuple[float, float]:
-        """
-        Return the position and heading error between true and estimated poses.
-
-        Args:
-            None
+        """Return position and heading error between true and estimated poses.
 
         Returns:
-            tuple[float, float]: Position error (Euclidean distance) and heading error (absolute angle difference in radians).
+            ``(pos_error_m, heading_error_rad)`` where position error is
+            Euclidean distance and heading error is wrapped absolute angle.
         """
         true_x, true_y, true_theta = self.true_pose
         est_x, est_y, est_theta = self.est_pose
@@ -108,22 +109,23 @@ class Robot:
             abs(wrap_angle(true_theta - est_theta)),
         )
 
-    def error_wheel_rates(
-        self,
-        phi_dot_true: np.ndarray,
-    ) -> np.ndarray:
-        """
-        Simulate the error in wheel rates due to encoder noise and bias.
+    def error_wheel_rates(self, phi_dot_true: np.ndarray) -> np.ndarray:
+        """Apply encoder bias and speed-proportional Gaussian noise.
+
+        A wheel commanded to 0 rad/s produces no encoder ticks, so neither
+        bias nor noise is applied to it; this keeps the estimated pose from
+        creeping while the robot is halted (e.g., at GOAL or NO PATH).
 
         Args:
-            phi_dot_true (np.ndarray): True wheel angular velocities as a 1D array [phi_dot_left, phi_dot_right].
+            phi_dot_true: True wheel speeds ``[phi_dot_left, phi_dot_right]``.
 
         Returns:
-            np.ndarray: Noisy and biased wheel angular velocities as a 1D array [measured_phi_dot_left, measured_phi_dot_right].
+            Noisy and biased wheel speeds as a float64 NumPy array.
         """
         phi_dot_true = np.asarray(phi_dot_true, dtype=np.float64)
         scale = self.encoder_noise_sigma_rel * np.abs(phi_dot_true)
         eps = self.encoder_bias + self.encoder_rng.normal(0.0, scale=scale)
+        eps = np.where(phi_dot_true == 0.0, 0.0, eps)
         return phi_dot_true + eps
 
     def update_odometry(
@@ -132,13 +134,12 @@ class Robot:
         phi_dot_r: float,
         dt: float,
     ) -> None:
-        """
-        Update the estimated pose by replacing the pose tuple with the updated one.
+        """Advance estimated pose using measured encoder wheel rates.
 
         Args:
-            phi_dot_l (float): Left wheel angular velocity in radians per second.
-            phi_dot_r (float): Right wheel angular velocity in radians per second.
-            dt (float): Time step in seconds.
+            phi_dot_l: Measured left wheel angular velocity [rad/s].
+            phi_dot_r: Measured right wheel angular velocity [rad/s].
+            dt: Timestep duration [s].
         """
         self.est_pose = forward_kinematics(
             phi_dot_l, phi_dot_r, dt, self.est_pose

@@ -92,7 +92,8 @@ def _in_bounds(cell: tuple[int, int], rows: int, cols: int) -> bool:
         True when ``0 <= row < rows`` and ``0 <= col < cols``; False otherwise.
     """
     row, col = cell
-    return 0 <= row < rows and 0 <= col < cols # guarantee never wrap around around or hit
+    # Explicit check: NumPy would silently wrap negative indices.
+    return 0 <= row < rows and 0 <= col < cols
 
 
 def _heuristic(

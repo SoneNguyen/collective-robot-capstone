@@ -1,3 +1,11 @@
+"""
+Ground-truth 2D world environment, obstacles, collisions, and range sensing.
+
+Defines the static building walls, deterministic seeded random obstacles,
+circular robot collision queries, and exteroceptive 2D rangefinder ray
+casting. Kept strictly isolated from the robot's belief modules.
+"""
+
 from __future__ import annotations
 
 import math
@@ -5,11 +13,13 @@ from dataclasses import dataclass
 
 import numpy as np
 
-import src.config as config
+from src import config
 
 
 @dataclass(frozen=True)
 class RectObstacle:
+    """Axis-aligned rectangular obstacle defined by bottom-left and size."""
+
     x: float
     y: float
     w: float
@@ -17,7 +27,10 @@ class RectObstacle:
 
 
 class World:
+    """Ground-truth simulation world with walls, obstacles, and ray sensor."""
+
     def __init__(self, seed: int = config.DEFAULT_SEED) -> None:
+        """Build static walls, rasterize wall prior, and seed obstacles."""
         self.seed = seed
         self.width_cells = config.GRID_WIDTH
         self.height_cells = config.GRID_HEIGHT
@@ -32,9 +45,12 @@ class World:
 
         self.static_walls: list[RectObstacle] = self._build_static_walls()
         self.wall_grid: np.ndarray = self._rasterize_wall_grid()
-        self.obstacles: list[RectObstacle] = self._generate_random_obstacles(seed)
+        self.obstacles: list[RectObstacle] = self._generate_random_obstacles(
+            seed
+        )
 
     def _build_static_walls(self) -> list[RectObstacle]:
+        """Return outer boundary walls and interior walls with doorways."""
         t = self.r_cell
         w, h = self.width_m, self.height_m
         return [
@@ -48,18 +64,25 @@ class World:
         ]
 
     def _rasterize_wall_grid(self) -> np.ndarray:
+        """Rasterize static walls only into a grid of shape (height, width)."""
         grid = np.full(
-            (self.height_cells, self.width_cells), config.CELL_UNKNOWN, dtype=np.int8
+            (self.height_cells, self.width_cells),
+            config.CELL_UNKNOWN,
+            dtype=np.int8,
         )
         for r in range(self.height_cells):
             cy = self.origin_y + (r + 0.5) * self.r_cell
             for c in range(self.width_cells):
                 cx = self.origin_x + (c + 0.5) * self.r_cell
-                if any(self._point_in_rect(cx, cy, wall) for wall in self.static_walls):
+                if any(
+                    self._point_in_rect(cx, cy, wall)
+                    for wall in self.static_walls
+                ):
                     grid[r, c] = config.CELL_OCCUPIED
         return grid
 
     def _generate_random_obstacles(self, seed: int) -> list[RectObstacle]:
+        """Place 10-18 non-overlapping obstacles clear of start and goal."""
         rng = np.random.default_rng(seed)
         target_count = int(rng.integers(10, 19))
         placed: list[RectObstacle] = []
@@ -81,11 +104,13 @@ class World:
             if self._dist_to_rect(gx, gy, rect) < clear_radius:
                 continue
             if any(
-                self._rects_overlap(rect, wall, pad=0.45) for wall in self.static_walls
+                self._rects_overlap(rect, wall, pad=0.45)
+                for wall in self.static_walls
             ):
                 continue
             if any(
-                self._rects_overlap(rect, existing, pad=0.35) for existing in placed
+                self._rects_overlap(rect, existing, pad=0.35)
+                for existing in placed
             ):
                 continue
             placed.append(rect)
@@ -93,11 +118,17 @@ class World:
         return placed
 
     def get_wall_grid(self) -> np.ndarray:
+        """Return a copy of the static-wall prior (1 walls, -1 elsewhere).
+
+        Random obstacles are never included, so this is safe to hand to the
+        robot's mapper as an initial belief.
+        """
         return self.wall_grid.copy()
 
     def check_collision(
         self, x: float, y: float, robot_radius: float = config.ROBOT_RADIUS
     ) -> bool:
+        """Return True if a circular footprint overlaps walls or obstacles."""
         if (
             x - robot_radius < self.origin_x
             or x + robot_radius > self.origin_x + self.width_m
@@ -115,7 +146,10 @@ class World:
 
     @staticmethod
     def _point_in_rect(px: float, py: float, rect: RectObstacle) -> bool:
-        return rect.x <= px <= rect.x + rect.w and rect.y <= py <= rect.y + rect.h
+        return (
+            rect.x <= px <= rect.x + rect.w
+            and rect.y <= py <= rect.y + rect.h
+        )
 
     @staticmethod
     def _dist_to_rect(px: float, py: float, rect: RectObstacle) -> float:
@@ -124,7 +158,9 @@ class World:
         return float(np.hypot(dx, dy))
 
     @staticmethod
-    def _rects_overlap(a: RectObstacle, b: RectObstacle, pad: float = 0.0) -> bool:
+    def _rects_overlap(
+        a: RectObstacle, b: RectObstacle, pad: float = 0.0
+    ) -> bool:
         return not (
             a.x + a.w + pad <= b.x
             or b.x + b.w + pad <= a.x
@@ -146,17 +182,17 @@ class World:
         true_y: float,
         true_theta: float,
     ) -> tuple[np.ndarray, list[tuple[float, float]]]:
-        """Cast 2D rangefinder rays from the true pose against walls and obstacles.
+        """Cast 2D rangefinder rays from the true pose against geometry.
 
         Args:
-            true_x: Robot x coordinate in world frame (m).
-            true_y: Robot y coordinate in world frame (m).
-            true_theta: Robot heading angle in radians.
+            true_x: Robot x-coordinate in world frame [m].
+            true_y: Robot y-coordinate in world frame [m].
+            true_theta: Robot heading angle [rad].
 
         Returns:
             Tuple ``(ranges, hit_points)`` where ``ranges`` has shape
             ``(SENSOR_RAYS,)`` in metres and ``hit_points`` stores ``(x, y)``
-             endpoint coordinates in world frame.
+            endpoint coordinates strictly for visualization.
         """
         angles = true_theta + np.linspace(
             -0.5 * config.SENSOR_FOV,
@@ -164,7 +200,9 @@ class World:
             config.SENSOR_RAYS,
             endpoint=False,
         )
-        ranges = np.full(config.SENSOR_RAYS, config.SENSOR_MAX_RANGE, dtype=np.float64)
+        ranges = np.full(
+            config.SENSOR_RAYS, config.SENSOR_MAX_RANGE, dtype=np.float64
+        )
         hit_points: list[tuple[float, float]] = []
 
         for i, angle in enumerate(angles):
@@ -178,7 +216,8 @@ class World:
                 px = true_x + dist * cos_a
                 py = true_y + dist * sin_a
                 if not (
-                    0.0 <= px <= config.WORLD_WIDTH and 0.0 <= py <= config.WORLD_HEIGHT
+                    self.origin_x <= px <= self.origin_x + self.width_m
+                    and self.origin_y <= py <= self.origin_y + self.height_m
                 ):
                     hit_x, hit_y = px, py
                     ranges[i] = dist
@@ -193,8 +232,11 @@ class World:
         return ranges, hit_points
 
     def _point_in_any_obstacle(self, x: float, y: float) -> bool:
-        """Return True if world point (x, y) lies inside any wall or obstacle."""
+        """Return True if world point (x, y) lies inside any wall/obstacle."""
         for rect in (*self.static_walls, *self.obstacles):
-            if rect.x <= x <= rect.x + rect.w and rect.y <= y <= rect.y + rect.h:
+            if (
+                rect.x <= x <= rect.x + rect.w
+                and rect.y <= y <= rect.y + rect.h
+            ):
                 return True
         return False

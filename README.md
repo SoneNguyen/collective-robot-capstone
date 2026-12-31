@@ -24,7 +24,7 @@ uv run python -m src.main --seed 36
 
 ### Controls
 
-- **`R`**: Reset the occupancy grid and re-plan from scratch.
+- **`R`**: Reset the robot to the start pose, restore the occupancy grid prior, and re-plan from scratch.
 - **Close window**: Quit the simulation.
 
 ### Reading the Display
@@ -36,11 +36,11 @@ The window shows a top HUD bar and two side-by-side panels:
 
 ### HUD Status Indicators
 
-- **`NAV`**: Following the active path toward the goal.
-- **`REPLAN`**: A remaining waypoint became blocked by $\mathcal{C}_{\text{obs}}$ and A* immediately computed a new path.
+- **`NAVIGATING`**: Following the active path toward the goal.
+- **`REPLANNING`**: A remaining waypoint became blocked by $\mathcal{C}_{\text{obs}}$ and A* immediately computed a new path.
 - **`NO PATH`**: Current path was blocked and no collision-free detour exists; robot stops safely.
-- **`STUCK/DRIFT`**: Robot stopped progressing (e.g., due to odometry drift); press **`R`** to reset.
-- **`GOAL`**: Robot reached the goal within tolerance.
+- **`STUCK`**: Bump sensor latched after repeated collisions (e.g., due to odometry drift); press **`R`** to reset.
+- **`GOAL REACHED`**: Estimated pose reached the goal within tolerance.
 
 ## Configuration
 
