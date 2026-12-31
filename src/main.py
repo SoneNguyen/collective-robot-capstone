@@ -1,3 +1,22 @@
+"""
+Fixed-timestep Sense-Plan-Act loop (20 Hz, dt = 0.05 s).
+
+Each tick runs the four lecture stages in order:
+
+1. Sense: cast range rays from the true pose against world.py.
+2. Map: stamp the measured ranges into M^oc from the estimated pose p_hat
+   and build the inflated C_obs grid.
+3. Plan: if P is empty or any remaining pose in P lies in C_obs, re-run A*
+   from p_hat to P_g immediately.
+4. Act: follow P with the controller and advance the true and estimated
+   poses.
+
+Navigation decisions only use belief (p_hat and M^oc). Ground truth is used
+for collisions, the left render panel, and the HUD position error. The one
+exception is a bump (contact) sensor: a rejected true step counts as a bump,
+and MAX_STUCK_TICKS bumps latch the STUCK state until R is pressed.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -15,7 +34,12 @@ from src.robot import Robot
 from src.world import World
 
 MAX_STUCK_TICKS = 15
-MAX_DRIFT_FOR_GOAL_M = 1.5
+
+STATUS_NAVIGATING = "NAVIGATING"
+STATUS_REPLANNING = "REPLANNING"
+STATUS_GOAL_REACHED = "GOAL REACHED"
+STATUS_NO_PATH = "NO PATH"
+STATUS_STUCK = "STUCK"
 
 
 def path_intersects_c_obs(
@@ -40,14 +64,14 @@ def path_intersects_c_obs(
 
 
 def main() -> None:
-    """Run the Day 4 navigation loop with immediate C_obs A* replanning."""
+    """Run the Day 4 Sense-Plan-Act navigation loop."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
     args = parser.parse_args()
 
     world = World(seed=args.seed)
     robot = Robot(start_position=world.start_pose, seed=args.seed)
-    mapper = OccupancyMapper()
+    mapper = OccupancyMapper(initial_grid=world.get_wall_grid())
     controller = Controller()
     renderer = Renderer()
     clock = pygame.time.Clock()
@@ -55,22 +79,8 @@ def main() -> None:
     def is_collision_free(pos: tuple[float, float]) -> bool:
         return not world.check_collision(pos[0], pos[1], config.ROBOT_RADIUS)
 
-    ranges, ray_hits = world.cast_rays(*robot.true_pose)
-    mapper.update(robot.est_pose, ranges, ray_hits)
-    raw_grid = mapper.get_grid()
-    inflated_grid = mapper.inflate()
-
-    path = plan_path(
-        inflated_grid,
-        robot.est_pose[:2],
-        world.goal_xy,
-        world.r_cell,
-    )
-    if path is not None:
-        controller.set_path(path)
-
     stuck_ticks = 0
-    status_note = "NAV"
+    is_stuck = False
     running = True
 
     while running:
@@ -78,67 +88,64 @@ def main() -> None:
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
+                # Full restart: robot back to P_s, belief and path cleared.
+                robot = Robot(start_position=world.start_pose, seed=args.seed)
                 mapper.reset()
                 controller.set_path([])
                 stuck_ticks = 0
-                status_note = "RESET"
+                is_stuck = False
 
-        pos_error_m, _ = robot.pose_error()
-        goal_reached = (
-            controller.is_goal_reached(robot.est_pose)
-            and pos_error_m <= MAX_DRIFT_FOR_GOAL_M
-        )
-
-        if goal_reached:
-            phi_dot_l, phi_dot_r = 0.0, 0.0
-            status_note = "GOAL"
-        elif stuck_ticks >= MAX_STUCK_TICKS:
-            phi_dot_l, phi_dot_r = 0.0, 0.0
-            status_note = "STUCK/DRIFT"
-        elif not controller.path:
-            phi_dot_l, phi_dot_r = 0.0, 0.0
-            status_note = "NO PATH"
-        else:
-            phi_dot_l, phi_dot_r = controller.compute_control(robot.est_pose)
-            status_note = "NAV"
-
-        moved = robot.step(phi_dot_l, phi_dot_r, config.DT, is_collision_free)
-        if not moved and not goal_reached:
-            stuck_ticks += 1
-        else:
-            stuck_ticks = max(0, stuck_ticks - 1)
-
+        # 1. Sense: exteroceptive rays from the true pose.
         ranges, ray_hits = world.cast_rays(*robot.true_pose)
-        mapper.update(robot.est_pose, ranges, ray_hits)
+
+        # 2. Map: stamp ranges from p_hat only, then build C_obs.
+        mapper.update(robot.est_pose, ranges)
         raw_grid = mapper.get_grid()
         inflated_grid = mapper.inflate()
 
-        if not goal_reached:
-            # Check every tick if any remaining pose in P now lies in C_obs.
-            path_blocked = path_intersects_c_obs(
-                controller.path,
-                controller.waypoint_idx,
+        # 3. Plan: replan immediately if P is empty or now intersects C_obs.
+        if controller.is_goal_reached(robot.est_pose):
+            status_note = STATUS_GOAL_REACHED
+        elif is_stuck:
+            status_note = STATUS_STUCK
+        elif not controller.path or path_intersects_c_obs(
+            controller.path,
+            controller.waypoint_idx,
+            inflated_grid,
+            world.r_cell,
+        ):
+            had_path = bool(controller.path)
+            new_path = plan_path(
                 inflated_grid,
+                robot.est_pose[:2],
+                world.goal_xy,
                 world.r_cell,
             )
-            need_force_replan = not moved and stuck_ticks in (
-                5,
-                MAX_STUCK_TICKS,
-            )
-            if path_blocked or not controller.path or need_force_replan:
-                new_path = plan_path(
-                    inflated_grid,
-                    robot.est_pose[:2],
-                    world.goal_xy,
-                    world.r_cell,
-                )
-                if new_path is not None:
-                    controller.set_path(new_path)
-                    if path_blocked:
-                        status_note = "REPLAN"
-                elif path_blocked:
-                    controller.set_path([])
-                    status_note = "NO PATH"
+            controller.set_path(new_path or [])
+            if new_path is None:
+                status_note = STATUS_NO_PATH
+            elif had_path:
+                status_note = STATUS_REPLANNING
+            else:
+                status_note = STATUS_NAVIGATING
+        else:
+            status_note = STATUS_NAVIGATING
+
+        # 4. Act: drive only while navigating; halted states send zeros.
+        if status_note in (STATUS_NAVIGATING, STATUS_REPLANNING):
+            phi_dot_l, phi_dot_r = controller.compute_control(robot.est_pose)
+        else:
+            phi_dot_l, phi_dot_r = 0.0, 0.0
+
+        moved = robot.step(phi_dot_l, phi_dot_r, config.DT, is_collision_free)
+
+        # Bump sensor: count rejected steps; latch STUCK once exceeded.
+        if not moved:
+            stuck_ticks += 1
+        else:
+            stuck_ticks = max(0, stuck_ticks - 1)
+        if stuck_ticks >= MAX_STUCK_TICKS:
+            is_stuck = True
 
         renderer.draw(
             world=world,

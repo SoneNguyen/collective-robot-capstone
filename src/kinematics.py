@@ -1,15 +1,18 @@
 """
-Implements stateless kinematic equations for a two-wheel differential-drive robot using SI units (metres, seconds, radians).
-Provides angle normalization, forward kinematics (mapping wheel angular velocities to local velocities and global pose updates in frame I),
-and inverse kinematics (mapping desired linear and angular velocities to clamped wheel angular velocities). Depends only on math and geometry/limit constants from config.py,
-keeping pure motion math isolated from robot state, sensor noise, and world collisions.
+Stateless differential-drive kinematic equations in SI units.
+
+Provides angle normalization, forward kinematics (wheel rates to local body
+velocities and global pose updates in inertial frame I), and inverse
+kinematics (desired linear and angular velocities to proportionally scaled
+wheel angular rates). Pure motion math with no robot state or world imports.
 """
 
 from __future__ import annotations
+
 import math
 
-# WHEEL_RADIUS converts wheel rates to linear speed and vice versa; WHEELBASE
-# maps angular speed to differential wheel rates; PHI_DOT_MAX caps wheel rates.
+# WHEEL_RADIUS converts between wheel rates and linear speed; WHEELBASE maps
+# angular speed to differential wheel rates; PHI_DOT_MAX caps wheel speeds.
 from src.config import (
     PHI_DOT_MAX,
     WHEELBASE,
@@ -18,14 +21,13 @@ from src.config import (
 
 
 def wrap_angle(theta: float) -> float:
-    """
-    Use the modulo operation to wrap an angle in radians to the range [-pi, pi].
+    """Wrap an angle in radians into ``[-pi, pi)``.
 
     Args:
-        theta (float): Angle in radians.
+        theta: Angle in radians.
 
     Returns:
-        float: Wrapped angle in radians.
+        Equivalent angle normalized to ``[-pi, pi)``.
     """
     return (theta + math.pi) % (2 * math.pi) - math.pi
 
@@ -36,53 +38,44 @@ def forward_kinematics(
     dt: float,
     pose: tuple[float, float, float],
 ) -> tuple[float, float, float]:
-    """
-    Compute the new pose of a differential-drive robot given the left and right wheel velocities, time step, and current pose.
+    """Integrate one Euler step of differential-drive motion in frame I.
 
     Args:
-        phi_dot_l (float): Left wheel angular velocity in radians per second.
-        phi_dot_r (float): Right wheel angular velocity in radians per second.
-        dt (float): Time step in seconds.
-        pose (tuple[float, float, float]): Current pose as (x, y, theta) where x and y are in meters and theta is in radians.
+        phi_dot_l: Left wheel angular velocity [rad/s].
+        phi_dot_r: Right wheel angular velocity [rad/s].
+        dt: Simulation timestep [s].
+        pose: Current pose ``(x, y, theta)`` in metres and radians.
 
     Returns:
-        tuple[float, float, float]: New pose as (x_new, y_new, theta_new).
+        Updated pose ``(x_new, y_new, theta_new)`` with wrapped heading.
     """
     x, y, theta = pose
-    # Compute linear and angular velocities
-    v = ((phi_dot_r + phi_dot_l) / 2.0) * WHEEL_RADIUS  # Linear velocity
-    omega = (
-        (phi_dot_r - phi_dot_l) / WHEELBASE
-    ) * WHEEL_RADIUS  # Angular velocity
+    v = ((phi_dot_r + phi_dot_l) / 2.0) * WHEEL_RADIUS
+    omega = ((phi_dot_r - phi_dot_l) / WHEELBASE) * WHEEL_RADIUS
 
-    # Update pose
-    x_new = (
-        x + v * math.cos(theta) * dt
-    )  # multiply by cos(theta) to get the change in x position
-    y_new = (
-        y + v * math.sin(theta) * dt
-    )  # multiply by sin(theta) to get the change in y position
-    theta_new = wrap_angle(theta + omega * dt)  # wrap the angle to [-pi, pi]
+    x_new = x + v * math.cos(theta) * dt
+    y_new = y + v * math.sin(theta) * dt
+    theta_new = wrap_angle(theta + omega * dt)
 
     return x_new, y_new, theta_new
 
 
 def inverse_kinematics(v: float, omega: float) -> tuple[float, float]:
-    """
-    Compute the left and right wheel angular velocities given desired linear and angular velocities.
+    """Map desired body velocities to clamped wheel angular rates.
 
     Args:
-        v (float): Desired linear velocity in meters per second.
-        omega (float): Desired angular velocity in radians per second.
+        v: Desired linear velocity [m/s].
+        omega: Desired angular velocity [rad/s].
 
     Returns:
-        tuple[float, float]: Left and right wheel angular velocities in radians per second, proportionally scaled into [-PHI_DOT_MAX, PHI_DOT_MAX].
+        ``(phi_dot_l, phi_dot_r)`` in rad/s, scaled proportionally when
+        saturated so the turning radius (ICR distance) is preserved.
     """
-    # Compute wheel angular velocities
     phi_dot_l = (v - (omega * WHEELBASE / 2.0)) / WHEEL_RADIUS
     phi_dot_r = (v + (omega * WHEELBASE / 2.0)) / WHEEL_RADIUS
 
-    # use proportional scaling instead of independent clamping to avoid distorting the wheel-speed ratio and turning radius when saturation hits.
+    # Scale both wheels together instead of independent clamping so saturation
+    # does not distort the wheel-speed ratio or instantaneous turning radius.
     max_phi_dot = max(abs(phi_dot_l), abs(phi_dot_r))
     if max_phi_dot > PHI_DOT_MAX:
         scale = PHI_DOT_MAX / max_phi_dot
