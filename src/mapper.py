@@ -22,7 +22,7 @@ from src.config import (
 
 
 class OccupancyMapper:
-    """Maintain an occupancy grid from 2D rangefinder scans and inflate obstacles."""
+    """Maintain an occupancy grid from rangefinder scans and inflate C_obs."""
 
     def __init__(
         self,
@@ -67,13 +67,15 @@ class OccupancyMapper:
 
         step = max(step_size, self.r_cell * 0.25)
         num_steps = int(dist / step)
-        inv_dist = 1.0 / dist
+        step_scale = step / dist
+        step_x = dx * step_scale
+        step_y = dy * step_scale
 
         for k in range(num_steps):
-            t = k * step
-            px = start_x + dx * (t * inv_dist)
-            py = start_y + dy * (t * inv_dist)
-            row, col = self._world_to_grid(px, py)
+            row, col = self._world_to_grid(
+                start_x + k * step_x,
+                start_y + k * step_y,
+            )
             if not self._in_bounds(row, col):
                 break
             if self.grid[row, col] != CELL_OCCUPIED:
@@ -85,7 +87,7 @@ class OccupancyMapper:
         ranges: np.ndarray,
         hit_points: list[tuple[float, float]],
     ) -> None:
-        """Update free and occupied cells from a rangefinder scan at ``pose``."""
+        """Update free and occupied cells from a rangefinder scan at pose."""
         x, y, _ = pose
         max_hit_dist = SENSOR_MAX_RANGE - 1e-6
 
@@ -95,9 +97,9 @@ class OccupancyMapper:
 
             trace_end_x, trace_end_y = hit_x, hit_y
             if has_hit and rng > 1e-9:
-                # Stop free-ray marching just short of the hit cell so occupied wins.
+                # Stop free marching short of the hit cell so occupied wins.
                 back_off = min(self.r_cell * 0.5, rng * 0.5)
-                scale = max(0.0, (rng - back_off) / rng)
+                scale = (rng - back_off) / rng
                 trace_end_x = x + (hit_x - x) * scale
                 trace_end_y = y + (hit_y - y) * scale
 
@@ -113,28 +115,29 @@ class OccupancyMapper:
         return self.grid.copy()
 
     def inflate(self, inflation_cells: int = INFLATION_CELLS) -> np.ndarray:
-        """Return a C-space copy with occupied cells dilated by a circular disk."""
+        """Return a C-space copy with occupied cells dilated by a disk."""
         inflated = self.grid.copy()
         radius = max(0, int(inflation_cells))
         if radius == 0:
             return inflated
 
-        occupied_rows, occupied_cols = np.where(self.grid == CELL_OCCUPIED)
-        if occupied_rows.size == 0:
+        occupied = self.grid == CELL_OCCUPIED
+        if not np.any(occupied):
             return inflated
 
-        offsets: list[tuple[int, int]] = []
+        padded = np.pad(
+            occupied, radius, mode="constant", constant_values=False
+        )
+        dilated = np.zeros_like(occupied, dtype=bool)
         r2 = radius * radius
         for dr in range(-radius, radius + 1):
             for dc in range(-radius, radius + 1):
                 if dr * dr + dc * dc <= r2:
-                    offsets.append((dr, dc))
+                    r0 = radius + dr
+                    c0 = radius + dc
+                    dilated |= padded[
+                        r0 : r0 + self.height, c0 : c0 + self.width
+                    ]
 
-        for r, c in zip(occupied_rows.tolist(), occupied_cols.tolist()):
-            for dr, dc in offsets:
-                nr = r + dr
-                nc = c + dc
-                if self._in_bounds(nr, nc):
-                    inflated[nr, nc] = CELL_OCCUPIED
-
+        inflated[dilated] = CELL_OCCUPIED
         return inflated
