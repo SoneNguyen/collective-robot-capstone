@@ -180,14 +180,28 @@ HUD_HEIGHT_PX: int = 72
 WINDOW_WIDTH_PX: int = PANEL_WIDTH_PX * 2 + PANEL_GAP_PX * 3
 WINDOW_HEIGHT_PX: int = PANEL_HEIGHT_PX + HUD_HEIGHT_PX + PANEL_GAP_PX * 2
 
-# Occupancy grid colors: white = free, black = occupied, gray = unknown, represented as RGB tuples. These colors are used to visualize the occupancy grid in the simulation.
-COLOR_BG = (30, 34, 42)
-COLOR_UNKNOWN = (140, 145, 152)
-COLOR_FREE = (245, 247, 250)
-COLOR_OCCUPIED = (25, 28, 34)
-COLOR_INFLATED = (230, 195, 195)
-COLOR_TRUE_ROBOT = (34, 139, 230)
-COLOR_EST_ROBOT = (245, 159, 0)
-COLOR_PATH = (43, 178, 92)
-COLOR_GOAL = (224, 49, 49)
-COLOR_RAY = (116, 192, 252)
+# Color palette (RGB tuples) — concrete semantic names grouped by visual layer.
+# Window & HUD chrome
+COLOR_BG: tuple[int, int, int] = (18, 22, 30)  # #12161E deep slate background
+COLOR_HUD_TEXT: tuple[int, int, int] = (236, 241, 248)  # #ECF1F8 crisp off-white text
+COLOR_PANEL_BORDER: tuple[int, int, int] = (56, 66, 82)  # #384252 subtle panel frame
+
+# Occupancy grid & world geometry
+COLOR_FREE: tuple[int, int, int] = (244, 246, 250)  # #F4F6FA soft cool-white free space
+COLOR_UNKNOWN: tuple[int, int, int] = (138, 149, 166)  # #8A95A6 neutral slate unknown
+COLOR_OCCUPIED: tuple[int, int, int] = (30, 37, 48)  # #1E2530 dark navy-slate occupied
+COLOR_WALL: tuple[int, int, int] = (30, 37, 48)  # #1E2530 static structural walls
+COLOR_OBSTACLE: tuple[int, int, int] = (217, 72, 84)  # #D94854 coral-crimson obstacles
+COLOR_INFLATED: tuple[int, int, int] = (238, 206, 210)  # #EECED2 soft rose C-space
+
+# Navigation goal & planned A* path
+COLOR_GOAL: tuple[int, int, int] = (16, 163, 108)  # #10A36C emerald target goal
+COLOR_PATH: tuple[int, int, int] = (108, 76, 232)  # #6C4CE8 royal violet planned path
+
+# Robots, trajectory trails & range sensor rays
+COLOR_TRUE_ROBOT: tuple[int, int, int] = (28, 126, 214)  # #1C7ED6 cobalt ground-truth pose
+COLOR_TRUE_TRAIL: tuple[int, int, int] = (92, 164, 228)  # #5CA4E4 soft steel-blue trail
+COLOR_EST_ROBOT: tuple[int, int, int] = (217, 119, 6)  # #D97706 rich amber estimated pose
+COLOR_EST_TRAIL: tuple[int, int, int] = (245, 158, 11)  # #F59E0B warm gold estimated trail
+COLOR_ROBOT_HEADING: tuple[int, int, int] = (18, 24, 34)  # #121822 high-contrast heading
+COLOR_RAY: tuple[int, int, int] = (132, 204, 242)  # #84CCF2 subtle sky-cyan lidar rays
