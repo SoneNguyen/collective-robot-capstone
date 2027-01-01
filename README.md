@@ -29,13 +29,22 @@ uv run python -m src.main --seed 36 --noise high
 - `--seed <int>`: Random seed controlling obstacle layout and wheel-encoder noise (default: `36`).
 - `--noise {OFF,LOW,HIGH}`: Encoder noise and bias preset (default: `LOW`). The value is case-insensitive:
   - `OFF`: No encoder noise or bias.
-  - `LOW`: 2% relative noise, with left/right biases of `+0.02`/`-0.02` rad/s.
+  - `LOW`: 1.5% relative noise, with left/right biases of `0.00`/`0.00` rad/s.
   - `HIGH`: 8% relative noise, with left/right biases of `+0.15`/`-0.15` rad/s.
 
 ### Controls
 
+- **`Space`**: Pause or resume the simulation (`[PAUSED]` is shown in the HUD).
+- **`.`**: Step forward exactly one Sense-Plan-Act tick while paused.
+- **`N`**: Cycle the encoder noise preset (`OFF` -> `LOW` -> `HIGH`) and reset the run while keeping the current seed.
 - **`R`**: Reset the robot to the start pose, restore the occupancy grid prior, and re-plan from scratch. The selected noise preset and seed are retained.
 - **Close window**: Quit the simulation.
+
+### Curated Seeds (Verify Before Submission)
+
+- **Clean Navigation & Replanning**: `<TBD — verify with --seed ... --noise low>`
+- **No-Path Handling**: `<TBD — verify with --seed ...>`
+- **Reproducible Drift Failure**: `<TBD — verify with --seed ... --noise high>`
 
 ### Reading the Display
 
