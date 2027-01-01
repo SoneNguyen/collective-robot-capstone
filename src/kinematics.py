@@ -1,5 +1,4 @@
-"""
-Stateless differential-drive kinematic equations in SI units.
+"""Stateless differential-drive kinematic equations in SI units.
 
 Provides angle normalization, forward kinematics (wheel rates to local body
 velocities and global pose updates in inertial frame I), and inverse
@@ -15,8 +14,8 @@ import math
 # angular speed to differential wheel rates; PHI_DOT_MAX caps wheel speeds.
 from src.config import (
     PHI_DOT_MAX,
-    WHEELBASE,
     WHEEL_RADIUS,
+    WHEELBASE,
 )
 
 
@@ -28,6 +27,7 @@ def wrap_angle(theta: float) -> float:
 
     Returns:
         Equivalent angle normalized to ``[-pi, pi)``.
+
     """
     return (theta + math.pi) % (2 * math.pi) - math.pi
 
@@ -48,6 +48,7 @@ def forward_kinematics(
 
     Returns:
         Updated pose ``(x_new, y_new, theta_new)`` with wrapped heading.
+
     """
     x, y, theta = pose
     v = ((phi_dot_r + phi_dot_l) / 2.0) * WHEEL_RADIUS
@@ -70,6 +71,7 @@ def inverse_kinematics(v: float, omega: float) -> tuple[float, float]:
     Returns:
         ``(phi_dot_l, phi_dot_r)`` in rad/s, scaled proportionally when
         saturated so the turning radius (ICR distance) is preserved.
+
     """
     phi_dot_l = (v - (omega * WHEELBASE / 2.0)) / WHEEL_RADIUS
     phi_dot_r = (v + (omega * WHEELBASE / 2.0)) / WHEEL_RADIUS

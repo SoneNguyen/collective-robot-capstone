@@ -1,5 +1,4 @@
-"""
-Shared SI configuration for collective-robot-capstone.
+"""Shared SI configuration for collective-robot-capstone.
 
 All physics, sensing, mapping, and planning modules operate strictly in
 metres, seconds, and radians. Pixel conversion constants at the bottom
@@ -88,9 +87,21 @@ SENSOR_MARCH_STEP: float = 0.02
 
 # ---------------------------------------------------------------------------
 # 6. Proprioceptive Wheel Encoder Noise Model (R2)
+# - ENC_NOISE_PRESETS: Three named presets for relative Gaussian noise and
+#   systematic bias. Each preset is a dict with keys:
+#   + sigma_rel: Relative std dev of Gaussian noise (fraction of wheel speed).
+#   + bias_left: Left-wheel encoder bias [rad/s].
+#   + bias_right: Right-wheel encoder bias [rad/s].
+
 # - ENC_NOISE_SIGMA_REL: Relative Gaussian noise std dev (5% of speed).
 # - ENC_BIAS_RIGHT / ENC_BIAS_LEFT: Systematic encoder offsets [rad/s].
 # ---------------------------------------------------------------------------
+ENC_NOISE_PRESETS: dict[str, dict[str, float]] = {
+    "OFF":  {"sigma_rel": 0.00, "bias_left": 0.00, "bias_right": 0.00},
+    "LOW":  {"sigma_rel": 0.015, "bias_left": 0.00, "bias_right": 0.00},
+    "HIGH": {"sigma_rel": 0.08, "bias_left": 0.15, "bias_right": -0.15},
+}
+DEFAULT_PRESET: str = "LOW"
 ENC_NOISE_SIGMA_REL: float = 0.05
 ENC_BIAS_RIGHT: float = 0.0
 ENC_BIAS_LEFT: float = 0.0
@@ -106,8 +117,8 @@ ENC_BIAS_LEFT: float = 0.0
 INFLATION_CELLS: int = math.ceil(ROBOT_RADIUS / CELL_RESOLUTION)
 UNKNOWN_CELL_COST: float = 1.05
 
-KP_LINEAR: float = 1.2
-KP_ANGULAR: float = 2.5
+KP_LINEAR: float = 3.0 # old was 1.2
+KP_ANGULAR: float = 3.8 # old was 2.0
 TURN_IN_PLACE_THRESHOLD: float = math.radians(35.0)
 
 # ---------------------------------------------------------------------------
