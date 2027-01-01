@@ -103,12 +103,12 @@ class World:
             if self._dist_to_rect(gx, gy, rect) < clear_radius:
                 continue
             if any(
-                self._rects_overlap(rect, wall, pad=0.45)
+                self._rects_overlap(rect, wall, pad=0.65)
                 for wall in self.static_walls
             ):
                 continue
             if any(
-                self._rects_overlap(rect, existing, pad=0.35)
+                self._rects_overlap(rect, existing, pad=0.65)
                 for existing in placed
             ):
                 continue
