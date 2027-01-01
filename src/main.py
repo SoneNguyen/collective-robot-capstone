@@ -174,7 +174,7 @@ def main() -> None:
                 running = False
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_r:
-                    # Full restart: reset robot to P_s, clear belief, path, latch.
+                    # Full restart: reset robot, belief, path, and latch.
                     reset_simulation()
                 elif event.key == pygame.K_SPACE:
                     # Pause/resume simulation loop for live demo walkthrough.
@@ -183,7 +183,7 @@ def main() -> None:
                     # Advance exactly one Sense-Plan-Act tick while paused.
                     step_once = True
                 elif event.key == pygame.K_n:
-                    # Cycle encoder noise preset (OFF -> LOW -> HIGH) and restart.
+                    # Cycle noise preset (OFF -> LOW -> HIGH) and restart.
                     next_idx = (preset_names.index(noise_preset) + 1) % len(
                         preset_names
                     )
@@ -199,7 +199,7 @@ def main() -> None:
             raw_grid = mapper.get_grid()
             inflated_grid = mapper.inflate()
 
-            # 3. Plan: replan immediately if P is empty or now intersects C_obs.
+            # 3. Plan: replan immediately if P is empty or hits C_obs.
             if controller.is_goal_reached(robot.est_pose):
                 status_note = STATUS_GOAL_REACHED
             elif is_stuck:
@@ -228,25 +228,24 @@ def main() -> None:
             else:
                 status_note = STATUS_NAVIGATING
 
-            # 4. Act: drive only while navigating; halted states command zeros.
+            # 4. Act: step robot and timer only while actively navigating so
+            # halted states (GOAL, NO PATH, STUCK) do not duplicate trails.
             if status_note in (STATUS_NAVIGATING, STATUS_REPLANNING):
                 phi_dot_l, phi_dot_r = controller.compute_control(
                     robot.est_pose
                 )
-            else:
-                phi_dot_l, phi_dot_r = 0.0, 0.0
-
-            moved = robot.step(phi_dot_l, phi_dot_r, config.DT, is_collision_free)
-            if status_note not in (STATUS_GOAL_REACHED, STATUS_NO_PATH):
+                moved = robot.step(
+                    phi_dot_l, phi_dot_r, config.DT, is_collision_free
+                )
                 elapsed_ticks += 1
 
-            # Bump sensor: count rejected steps and latch STUCK once exceeded.
-            if not moved:
-                stuck_ticks += 1
-            else:
-                stuck_ticks = max(0, stuck_ticks - 1)
-            if stuck_ticks >= MAX_STUCK_TICKS:
-                is_stuck = True
+                # Bump sensor: count rejected steps and latch STUCK.
+                if not moved:
+                    stuck_ticks += 1
+                else:
+                    stuck_ticks = max(0, stuck_ticks - 1)
+                if stuck_ticks >= MAX_STUCK_TICKS:
+                    is_stuck = True
 
         display_status = f"{status_note} [PAUSED]" if paused else status_note
         renderer.draw(
