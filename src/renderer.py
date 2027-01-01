@@ -70,7 +70,7 @@ class Renderer:
             f"Seed: {world.seed}  |  "
             f"True: ({pose[0]:.2f}, {pose[1]:.2f}, {pose[2]:.2f})  |  "
             f"Est: ({resolved_est_pose[0]:.2f}, "
-            f"{resolved_est_pose[1]:.2f})  |  "
+            f"{resolved_est_pose[1]:.2f}, {resolved_est_pose[2]:.2f})  |  "
             f"Err: {pos_error_m:.2f} m"
         )
         if status_note:
