@@ -93,18 +93,18 @@ SENSOR_MARCH_STEP: float = 0.02
 #   + bias_left: Left-wheel encoder bias [rad/s].
 #   + bias_right: Right-wheel encoder bias [rad/s].
 
-# - ENC_NOISE_SIGMA_REL: Relative Gaussian noise std dev (5% of speed).
-# - ENC_BIAS_RIGHT / ENC_BIAS_LEFT: Systematic encoder offsets [rad/s].
+# - ENC_NOISE_SIGMA_REL / ENC_BIAS_LEFT / ENC_BIAS_RIGHT: Defaults derived
+#   from ENC_NOISE_PRESETS[DEFAULT_PRESET] so standalone Robot() matches main.
 # ---------------------------------------------------------------------------
 ENC_NOISE_PRESETS: dict[str, dict[str, float]] = {
-    "OFF":  {"sigma_rel": 0.00, "bias_left": 0.00, "bias_right": 0.00},
-    "LOW":  {"sigma_rel": 0.015, "bias_left": 0.00, "bias_right": 0.00},
+    "OFF": {"sigma_rel": 0.00, "bias_left": 0.00, "bias_right": 0.00},
+    "LOW": {"sigma_rel": 0.015, "bias_left": 0.00, "bias_right": 0.00},
     "HIGH": {"sigma_rel": 0.08, "bias_left": 0.15, "bias_right": -0.15},
 }
 DEFAULT_PRESET: str = "LOW"
-ENC_NOISE_SIGMA_REL: float = 0.05
-ENC_BIAS_RIGHT: float = 0.0
-ENC_BIAS_LEFT: float = 0.0
+ENC_NOISE_SIGMA_REL: float = ENC_NOISE_PRESETS[DEFAULT_PRESET]["sigma_rel"]
+ENC_BIAS_RIGHT: float = ENC_NOISE_PRESETS[DEFAULT_PRESET]["bias_right"]
+ENC_BIAS_LEFT: float = ENC_NOISE_PRESETS[DEFAULT_PRESET]["bias_left"]
 
 # ---------------------------------------------------------------------------
 # 7. C-Space Planning & Motion Control (R4)
@@ -117,8 +117,8 @@ ENC_BIAS_LEFT: float = 0.0
 INFLATION_CELLS: int = math.ceil(ROBOT_RADIUS / CELL_RESOLUTION)
 UNKNOWN_CELL_COST: float = 1.05
 
-KP_LINEAR: float = 3.0 # old was 1.2
-KP_ANGULAR: float = 3.8 # old was 2.0
+KP_LINEAR: float = 3.0  # old was 1.2
+KP_ANGULAR: float = 3.8  # old was 2.0
 TURN_IN_PLACE_THRESHOLD: float = math.radians(35.0)
 
 # ---------------------------------------------------------------------------

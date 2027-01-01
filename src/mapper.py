@@ -76,7 +76,8 @@ class OccupancyMapper:
                 )
 
         self._prior = prior
-        # Static walls from the prior are protected from being cleared.
+        # Kept for parity with the prior; update() never erases occupied
+        # cells, so restoration on reset() uses self._prior directly.
         self._static_walls = prior == CELL_OCCUPIED
         self.grid = prior.copy()
 
@@ -151,13 +152,14 @@ class OccupancyMapper:
            ``x_end = x_hat + d_i cos(theta_hat + phi_i)``,
            ``y_end = y_hat + d_i sin(theta_hat + phi_i)``.
         2. Trace cells from p_hat to the endpoint with Bresenham's line and
-           mark them CELL_FREE, except static walls from the prior. This
-           lets later beams clear stale stamps caused by pose drift.
+           carve only CELL_UNKNOWN cells to CELL_FREE. Already-occupied cells
+           (static walls or detected obstacles) are never erased, preventing
+           corner-grazing rays from flickering tight corridors open/closed.
         3. Mark the endpoint cell CELL_OCCUPIED if the beam hit something
            (``d_i < s_max``); otherwise it is marked CELL_FREE.
 
         All free traces are applied before any hits, so a beam passing
-        through a cell cannot erase a hit stamped by another beam in the
+        through a cell cannot block a hit stamped by another beam in the
         same scan.
 
         Args:
@@ -195,7 +197,7 @@ class OccupancyMapper:
             for row, col in free_cells:
                 if not self._in_bounds(row, col):
                     break
-                if not self._static_walls[row, col]:
+                if self.grid[row, col] == CELL_UNKNOWN:
                     self.grid[row, col] = CELL_FREE
 
             if has_hit and self._in_bounds(r1, c1):

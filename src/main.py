@@ -87,8 +87,8 @@ def make_robot(
 ) -> Robot:
     """Construct a Robot configured from a named encoder noise preset.
 
-    Shared by initial startup and R-key resets so the selected ``--noise``
-    preset (``OFF``, ``LOW``, or ``HIGH``) stays consistent across restarts.
+    Shared by initial startup, R-key resets, and N-key noise cycling so the
+    selected preset (``OFF``, ``LOW``, or ``HIGH``) stays consistent.
 
     Args:
         preset_name: Key in ``config.ENC_NOISE_PRESETS``.
@@ -129,8 +129,11 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    preset_names = list(config.ENC_NOISE_PRESETS.keys())
+    noise_preset = args.noise
+
     world = World(seed=args.seed)
-    robot = make_robot(args.noise, world.start_pose, args.seed)
+    robot = make_robot(noise_preset, world.start_pose, args.seed)
     # Seed the belief grid with known static walls (never random obstacles).
     mapper = OccupancyMapper(initial_grid=world.get_wall_grid())
     controller = Controller()
@@ -140,79 +143,111 @@ def main() -> None:
     def is_collision_free(pos: tuple[float, float]) -> bool:
         return not world.check_collision(pos[0], pos[1], config.ROBOT_RADIUS)
 
-    stuck_ticks = 0
-    is_stuck = False
-    elapsed_ticks = 0
-    running = True
-
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                # Full restart: reset robot to P_s, clear belief, path, latch.
-                robot = make_robot(args.noise, world.start_pose, args.seed)
-                mapper.reset()
-                controller.set_path([])
-                stuck_ticks = 0
-                is_stuck = False
-                elapsed_ticks = 0
-
-        # 1. Sense: cast exteroceptive range rays from the true pose.
-        ranges, ray_hits = world.cast_rays(*robot.true_pose)
-
-        # 2. Map: stamp ranges from p_hat only, then inflate to C_obs.
-        mapper.update(robot.est_pose, ranges)
+    def reset_simulation() -> None:
+        nonlocal robot, stuck_ticks, is_stuck, elapsed_ticks
+        nonlocal status_note, ray_hits, raw_grid, inflated_grid
+        robot = make_robot(noise_preset, world.start_pose, args.seed)
+        mapper.reset()
+        controller.set_path([])
+        stuck_ticks = 0
+        is_stuck = False
+        elapsed_ticks = 0
+        status_note = STATUS_NAVIGATING
+        ray_hits = []
         raw_grid = mapper.get_grid()
         inflated_grid = mapper.inflate()
 
-        # 3. Plan: replan immediately if P is empty or now intersects C_obs.
-        if controller.is_goal_reached(robot.est_pose):
-            status_note = STATUS_GOAL_REACHED
-        elif is_stuck:
-            status_note = STATUS_STUCK
-        elif not controller.path or path_intersects_c_obs(
-            controller.path,
-            controller.waypoint_idx,
-            inflated_grid,
-            world.r_cell,
-        ):
-            had_path = bool(controller.path)
-            new_path = plan_path(
+    stuck_ticks = 0
+    is_stuck = False
+    elapsed_ticks = 0
+    paused = False
+    running = True
+    status_note = STATUS_NAVIGATING
+    ray_hits: list[tuple[float, float]] = []
+    raw_grid = mapper.get_grid()
+    inflated_grid = mapper.inflate()
+
+    while running:
+        step_once = False
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_r:
+                    # Full restart: reset robot, belief, path, and latch.
+                    reset_simulation()
+                elif event.key == pygame.K_SPACE:
+                    # Pause/resume simulation loop for live demo walkthrough.
+                    paused = not paused
+                elif event.key == pygame.K_PERIOD and paused:
+                    # Advance exactly one Sense-Plan-Act tick while paused.
+                    step_once = True
+                elif event.key == pygame.K_n:
+                    # Cycle noise preset (OFF -> LOW -> HIGH) and restart.
+                    next_idx = (preset_names.index(noise_preset) + 1) % len(
+                        preset_names
+                    )
+                    noise_preset = preset_names[next_idx]
+                    reset_simulation()
+
+        if not paused or step_once:
+            # 1. Sense: cast exteroceptive range rays from the true pose.
+            ranges, ray_hits = world.cast_rays(*robot.true_pose)
+
+            # 2. Map: stamp ranges from p_hat only, then inflate to C_obs.
+            mapper.update(robot.est_pose, ranges)
+            raw_grid = mapper.get_grid()
+            inflated_grid = mapper.inflate()
+
+            # 3. Plan: replan immediately if P is empty or hits C_obs.
+            if controller.is_goal_reached(robot.est_pose):
+                status_note = STATUS_GOAL_REACHED
+            elif is_stuck:
+                status_note = STATUS_STUCK
+            elif not controller.path or path_intersects_c_obs(
+                controller.path,
+                controller.waypoint_idx,
                 inflated_grid,
-                robot.est_pose[:2],
-                world.goal_xy,
                 world.r_cell,
-            )
-            controller.set_path(new_path or [])
-            if new_path is None:
-                status_note = STATUS_NO_PATH
-            elif had_path:
-                # Distinguish obstacle-triggered replan from initial plan.
-                status_note = STATUS_REPLANNING
+            ):
+                had_path = bool(controller.path)
+                new_path = plan_path(
+                    inflated_grid,
+                    robot.est_pose[:2],
+                    world.goal_xy,
+                    world.r_cell,
+                )
+                controller.set_path(new_path or [])
+                if new_path is None:
+                    status_note = STATUS_NO_PATH
+                elif had_path:
+                    # Distinguish obstacle-triggered replan from initial plan.
+                    status_note = STATUS_REPLANNING
+                else:
+                    status_note = STATUS_NAVIGATING
             else:
                 status_note = STATUS_NAVIGATING
-        else:
-            status_note = STATUS_NAVIGATING
 
-        # 4. Act: drive only while navigating; halted states command zeros.
-        if status_note in (STATUS_NAVIGATING, STATUS_REPLANNING):
-            phi_dot_l, phi_dot_r = controller.compute_control(robot.est_pose)
-        else:
-            phi_dot_l, phi_dot_r = 0.0, 0.0
+            # 4. Act: step robot and timer only while actively navigating so
+            # halted states (GOAL, NO PATH, STUCK) do not duplicate trails.
+            if status_note in (STATUS_NAVIGATING, STATUS_REPLANNING):
+                phi_dot_l, phi_dot_r = controller.compute_control(
+                    robot.est_pose
+                )
+                moved = robot.step(
+                    phi_dot_l, phi_dot_r, config.DT, is_collision_free
+                )
+                elapsed_ticks += 1
 
-        moved = robot.step(phi_dot_l, phi_dot_r, config.DT, is_collision_free)
-        if status_note not in (STATUS_GOAL_REACHED, STATUS_NO_PATH):
-            elapsed_ticks += 1
+                # Bump sensor: count rejected steps and latch STUCK.
+                if not moved:
+                    stuck_ticks += 1
+                else:
+                    stuck_ticks = max(0, stuck_ticks - 1)
+                if stuck_ticks >= MAX_STUCK_TICKS:
+                    is_stuck = True
 
-        # Bump sensor: count rejected steps and latch STUCK once exceeded.
-        if not moved:
-            stuck_ticks += 1
-        else:
-            stuck_ticks = max(0, stuck_ticks - 1)
-        if stuck_ticks >= MAX_STUCK_TICKS:
-            is_stuck = True
-
+        display_status = f"{status_note} [PAUSED]" if paused else status_note
         renderer.draw(
             world=world,
             pose=robot.true_pose,
@@ -224,9 +259,9 @@ def main() -> None:
             map_grid=raw_grid,
             inflated_grid=inflated_grid,
             path=controller.path,
-            status_note=status_note,
+            status_note=display_status,
             elapsed_seconds=elapsed_ticks * config.DT,
-            noise_preset=args.noise,
+            noise_preset=noise_preset,
         )
         clock.tick(config.SIM_HZ)
 
