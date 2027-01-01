@@ -131,7 +131,7 @@ class OccupancyMapper:
             cells.append((row, col))
             if row == r1 and col == c1:
                 return cells
-            err2 = 2 * err
+            err2 = 2 * err # double the error term to avoid floating-point arithmetic
             if err2 >= d_row:
                 err += d_row
                 col += step_col
