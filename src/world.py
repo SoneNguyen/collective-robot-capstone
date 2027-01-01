@@ -1,5 +1,4 @@
-"""
-Ground-truth 2D world environment, obstacles, collisions, and range sensing.
+"""Ground-truth 2D world environment, obstacles, collisions, and range sensing.
 
 Defines the static building walls, deterministic seeded random obstacles,
 circular robot collision queries, and exteroceptive 2D rangefinder ray
@@ -147,8 +146,7 @@ class World:
     @staticmethod
     def _point_in_rect(px: float, py: float, rect: RectObstacle) -> bool:
         return (
-            rect.x <= px <= rect.x + rect.w
-            and rect.y <= py <= rect.y + rect.h
+            rect.x <= px <= rect.x + rect.w and rect.y <= py <= rect.y + rect.h
         )
 
     @staticmethod
@@ -193,6 +191,7 @@ class World:
             Tuple ``(ranges, hit_points)`` where ``ranges`` has shape
             ``(SENSOR_RAYS,)`` in metres and ``hit_points`` stores ``(x, y)``
             endpoint coordinates strictly for visualization.
+
         """
         angles = true_theta + np.linspace(
             -0.5 * config.SENSOR_FOV,

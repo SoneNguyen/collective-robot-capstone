@@ -1,9 +1,8 @@
-"""
-Fixed-timestep Sense-Plan-Act loop (20 Hz, dt = 0.05 s).
+"""Fixed-timestep Sense-Plan-Act loop (20 Hz, dt = 0.05 s).
 
-Each tick runs the four lecture stages in order:
+Each tick runs the four stages in order:
 
-1. Sense: cast range rays from the true pose against world.py.
+1. Sense: cast range rays from the true pose against ``world.py``.
 2. Map: stamp the measured ranges into M^oc from the estimated pose p_hat
    and build the inflated C_obs grid.
 3. Plan: if P is empty or any remaining pose in P lies in C_obs, re-run A*
@@ -11,10 +10,10 @@ Each tick runs the four lecture stages in order:
 4. Act: follow P with the controller and advance the true and estimated
    poses.
 
-Navigation decisions only use belief (p_hat and M^oc). Ground truth is used
-for collisions, the left render panel, and the HUD position error. The one
-exception is a bump (contact) sensor: a rejected true step counts as a bump,
-and MAX_STUCK_TICKS bumps latch the STUCK state until R is pressed.
+Navigation decisions use belief only (p_hat and M^oc). Ground truth is used
+for physical collisions, the left render panel, and the HUD position error.
+The one exception is a bump (contact) sensor: a rejected true step counts as
+a bump, and MAX_STUCK_TICKS bumps latch the STUCK state until R is pressed.
 """
 
 from __future__ import annotations
@@ -33,8 +32,10 @@ from src.renderer import Renderer
 from src.robot import Robot
 from src.world import World
 
+# Consecutive contact bumps required to latch the STUCK state (~0.75 s).
 MAX_STUCK_TICKS = 15
 
+# HUD navigation state labels displayed in the top telemetry bar.
 STATUS_NAVIGATING = "NAVIGATING"
 STATUS_REPLANNING = "REPLANNING"
 STATUS_GOAL_REACHED = "GOAL REACHED"
@@ -48,10 +49,26 @@ def path_intersects_c_obs(
     inflated_grid: np.ndarray,
     r_cell: float,
 ) -> bool:
-    """Return True if any remaining pose is out of bounds or in C_obs."""
+    """Return True if any remaining pose is out of bounds or in C_obs.
+
+    Only checks waypoints from ``waypoint_idx`` onward so obstacles behind
+    the robot do not trigger unnecessary replans.
+
+    Args:
+        path: Active waypoint sequence ``[(x, y), ...]`` in metres.
+        waypoint_idx: Index of the robot's current target waypoint.
+        inflated_grid: 2D C-space grid where ``CELL_OCCUPIED`` marks C_obs.
+        r_cell: Side length of one square grid cell in metres.
+
+    Returns:
+        True if any remaining waypoint maps outside the grid or into C_obs;
+        False when ``path`` is empty or all remaining waypoints are clear.
+
+    """
     if not path:
         return False
     rows, cols = inflated_grid.shape
+    # Clamp index to match Controller.compute_control's active target lookup.
     start_idx = min(max(waypoint_idx, 0), len(path) - 1)
     for wx, wy in path[start_idx:]:
         col = math.floor((wx - config.ORIGIN_X) / r_cell)
@@ -63,14 +80,58 @@ def path_intersects_c_obs(
     return False
 
 
+def make_robot(
+    preset_name: str,
+    start_position: tuple[float, float, float],
+    seed: int,
+) -> Robot:
+    """Construct a Robot configured from a named encoder noise preset.
+
+    Shared by initial startup and R-key resets so the selected ``--noise``
+    preset (``OFF``, ``LOW``, or ``HIGH``) stays consistent across restarts.
+
+    Args:
+        preset_name: Key in ``config.ENC_NOISE_PRESETS``.
+        start_position: Initial pose ``(x, y, theta)`` in metres and radians.
+        seed: Base RNG seed passed to ``Robot`` for reproducible noise.
+
+    Returns:
+        Initialized ``Robot`` instance with the preset's noise and bias.
+
+    """
+    params = config.ENC_NOISE_PRESETS[preset_name]
+    return Robot(
+        start_position=start_position,
+        encoder_noise_sigma_rel=params["sigma_rel"],
+        encoder_bias_left=params["bias_left"],
+        encoder_bias_right=params["bias_right"],
+        seed=seed,
+    )
+
+
 def main() -> None:
-    """Run the Day 4 Sense-Plan-Act navigation loop."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
+    """Parse CLI flags and run the Sense-Plan-Act navigation loop."""
+    parser = argparse.ArgumentParser(
+        description="Autonomous differential-drive navigation simulation."
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=config.DEFAULT_SEED,
+        help="Random seed for obstacle layout and encoder noise.",
+    )
+    parser.add_argument(
+        "--noise",
+        type=str.upper,  # Accept lowercase flags like --noise low.
+        choices=config.ENC_NOISE_PRESETS,
+        default=config.DEFAULT_PRESET,
+        help="Wheel-encoder noise/bias preset (OFF, LOW, HIGH).",
+    )
     args = parser.parse_args()
 
     world = World(seed=args.seed)
-    robot = Robot(start_position=world.start_pose, seed=args.seed)
+    robot = make_robot(args.noise, world.start_pose, args.seed)
+    # Seed the belief grid with known static walls (never random obstacles).
     mapper = OccupancyMapper(initial_grid=world.get_wall_grid())
     controller = Controller()
     renderer = Renderer()
@@ -81,6 +142,7 @@ def main() -> None:
 
     stuck_ticks = 0
     is_stuck = False
+    elapsed_ticks = 0
     running = True
 
     while running:
@@ -88,17 +150,18 @@ def main() -> None:
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_r:
-                # Full restart: robot back to P_s, belief and path cleared.
-                robot = Robot(start_position=world.start_pose, seed=args.seed)
+                # Full restart: reset robot to P_s, clear belief, path, latch.
+                robot = make_robot(args.noise, world.start_pose, args.seed)
                 mapper.reset()
                 controller.set_path([])
                 stuck_ticks = 0
                 is_stuck = False
+                elapsed_ticks = 0
 
-        # 1. Sense: exteroceptive rays from the true pose.
+        # 1. Sense: cast exteroceptive range rays from the true pose.
         ranges, ray_hits = world.cast_rays(*robot.true_pose)
 
-        # 2. Map: stamp ranges from p_hat only, then build C_obs.
+        # 2. Map: stamp ranges from p_hat only, then inflate to C_obs.
         mapper.update(robot.est_pose, ranges)
         raw_grid = mapper.get_grid()
         inflated_grid = mapper.inflate()
@@ -125,21 +188,24 @@ def main() -> None:
             if new_path is None:
                 status_note = STATUS_NO_PATH
             elif had_path:
+                # Distinguish obstacle-triggered replan from initial plan.
                 status_note = STATUS_REPLANNING
             else:
                 status_note = STATUS_NAVIGATING
         else:
             status_note = STATUS_NAVIGATING
 
-        # 4. Act: drive only while navigating; halted states send zeros.
+        # 4. Act: drive only while navigating; halted states command zeros.
         if status_note in (STATUS_NAVIGATING, STATUS_REPLANNING):
             phi_dot_l, phi_dot_r = controller.compute_control(robot.est_pose)
         else:
             phi_dot_l, phi_dot_r = 0.0, 0.0
 
         moved = robot.step(phi_dot_l, phi_dot_r, config.DT, is_collision_free)
+        if status_note not in (STATUS_GOAL_REACHED, STATUS_NO_PATH):
+            elapsed_ticks += 1
 
-        # Bump sensor: count rejected steps; latch STUCK once exceeded.
+        # Bump sensor: count rejected steps and latch STUCK once exceeded.
         if not moved:
             stuck_ticks += 1
         else:
@@ -159,6 +225,8 @@ def main() -> None:
             inflated_grid=inflated_grid,
             path=controller.path,
             status_note=status_note,
+            elapsed_seconds=elapsed_ticks * config.DT,
+            noise_preset=args.noise,
         )
         clock.tick(config.SIM_HZ)
 

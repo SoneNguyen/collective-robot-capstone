@@ -1,5 +1,4 @@
-"""
-Grid-based A* path planning in inflated configuration space (C-space).
+"""Grid-based A* path planning in inflated configuration space (C-space).
 
 Converts between global-frame coordinates (metres) and 2D occupancy-grid
 indices ``(row, col)``, validates start and goal poses against grid bounds and
@@ -54,6 +53,7 @@ def _world_to_grid(
     Returns:
         Grid cell indices ``(row, col)`` obtained by flooring offsets from
         ``(ORIGIN_X, ORIGIN_Y)``.
+
     """
     col = math.floor((x - ORIGIN_X) / r_cell)
     row = math.floor((y - ORIGIN_Y) / r_cell)
@@ -74,6 +74,7 @@ def _grid_to_world(
 
     Returns:
         Cell center coordinates ``(x, y)`` in metres in the global frame.
+
     """
     x = ORIGIN_X + (col + 0.5) * r_cell
     y = ORIGIN_Y + (row + 0.5) * r_cell
@@ -90,6 +91,7 @@ def _in_bounds(cell: tuple[int, int], rows: int, cols: int) -> bool:
 
     Returns:
         True when ``0 <= row < rows`` and ``0 <= col < cols``; False otherwise.
+
     """
     row, col = cell
     # Explicit check: NumPy would silently wrap negative indices.
@@ -109,6 +111,7 @@ def _heuristic(
     Returns:
         Minimum 8-connected path length in cell units with cardinal cost 1.0
         and diagonal cost sqrt(2).
+
     """
     dr = abs(cell_a[0] - cell_b[0])
     dc = abs(cell_a[1] - cell_b[1])
@@ -138,6 +141,7 @@ def plan_path(
         Ordered list of ``(x, y)`` waypoints in metres from start to goal, or
         ``None`` if either endpoint is invalid or no collision-free path
         exists.
+
     """
     rows, cols = inflated_grid.shape
     start_cell = _world_to_grid(start_xy[0], start_xy[1], r_cell)

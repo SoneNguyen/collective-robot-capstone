@@ -1,5 +1,4 @@
-"""
-2D occupancy grid mapping and C-space obstacle inflation (robot belief).
+"""2D occupancy grid mapping and C-space obstacle inflation (robot belief).
 
 Implements the occupancy grid M^oc = (w, h, r_cell, o_x, o_y, OC) from
 Lecture 4 with three discrete cell states: CELL_UNKNOWN, CELL_FREE, and
@@ -60,6 +59,7 @@ class OccupancyMapper:
 
         Raises:
             ValueError: If ``initial_grid`` does not match ``(height, width)``.
+
         """
         self.width = width
         self.height = height
@@ -116,6 +116,7 @@ class OccupancyMapper:
         Returns:
             Ordered, 8-connected list of ``(row, col)`` cells including both
             endpoints.
+
         """
         cells: list[tuple[int, int]] = []
         d_col = abs(c1 - c0)
@@ -165,6 +166,7 @@ class OccupancyMapper:
             ranges: Measured beam distances in metres, ordered exactly like
                 ``world.cast_rays()``: beam i has relative angle
                 ``-FOV/2 + i * FOV / n``.
+
         """
         ranges = np.asarray(ranges, dtype=np.float64)
         num_beams = ranges.size
@@ -220,6 +222,7 @@ class OccupancyMapper:
 
         Returns:
             Inflated copy of the grid; the internal grid is not modified.
+
         """
         inflated = self.grid.copy()
         radius = max(0, int(inflation_cells))

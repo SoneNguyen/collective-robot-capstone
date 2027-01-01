@@ -8,3 +8,23 @@ dependencies = [
     "numpy>=2.6.0",
     "pygame>=2.6.1",
 ]
+
+[tool.ruff]
+# PEP 8 standard is 79 characters (Ruff defaults to 88)
+line-length = 79
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors (PEP 8)
+    "W",   # pycodestyle warnings (PEP 8)
+    "F",   # Pyflakes (unused imports/variables)
+    "I",   # isort (PEP 8 import ordering)
+    "N",   # pep8-naming (snake_case, PascalCase, etc.)
+    "D",   # pydocstyle (PEP 257 docstring conventions - optional)
+]
+ignore = ["D203", "D213"]  # Resolve D203/D211 and D212/D213 conflicts
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.8",
+]

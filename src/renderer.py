@@ -1,3 +1,5 @@
+"""Pygame split-screen renderer for the world, belief map, and HUD."""
+
 from __future__ import annotations
 
 import math
@@ -13,6 +15,7 @@ class Renderer:
     """Render the world, occupancy grid, sensor rays, pose trails, and HUD."""
 
     def __init__(self) -> None:
+        """Initialize Pygame window, panel dimensions, and HUD font."""
         self.scale = float(config.PIXELS_PER_METER)
         self.panel_w = config.PANEL_WIDTH_PX
         self.panel_h = config.PANEL_HEIGHT_PX
@@ -23,7 +26,7 @@ class Renderer:
         self.screen = pygame.display.set_mode(
             (config.WINDOW_WIDTH_PX, config.WINDOW_HEIGHT_PX)
         )
-        pygame.display.set_caption("Collective Robotics - Day 4")
+        pygame.display.set_caption("Collective Robotics - Capstone")
         self.font = pygame.font.SysFont("consolas", 18)
 
     def _to_px(
@@ -51,6 +54,8 @@ class Renderer:
         inflated_grid: np.ndarray | None = None,
         path: list[tuple[float, float]] | None = None,
         status_note: str = "",
+        elapsed_seconds: float = 0.0,
+        noise_preset: str = config.DEFAULT_PRESET,
     ) -> None:
         """Draw HUD, world panel, and occupancy grid panel."""
         resolved_est_pose = pose if est_pose is None else est_pose
@@ -73,6 +78,24 @@ class Renderer:
 
         hud_text = self.font.render(hud_str, True, config.COLOR_HUD_TEXT)
         self.screen.blit(hud_text, (self.gap, 18))
+
+        elapsed_tenths = max(0, int(elapsed_seconds * 10 + 0.5))
+        hours, remainder = divmod(elapsed_tenths, 36_000)
+        minutes, remainder = divmod(remainder, 600)
+        seconds = remainder / 10
+        elapsed_str = (
+            f"Time elapsed: {hours:02d}:{minutes:02d}:{seconds:04.1f}"
+        )
+        elapsed_text = self.font.render(
+            elapsed_str, True, config.COLOR_HUD_TEXT
+        )
+        self.screen.blit(elapsed_text, (self.gap, 44))
+
+        noise_text = self.font.render(
+            f"Noise: {noise_preset}", True, config.COLOR_HUD_TEXT
+        )
+        noise_x = config.WINDOW_WIDTH_PX - self.gap - noise_text.get_width()
+        self.screen.blit(noise_text, (noise_x, 44))
 
         left_x = self.gap
         right_x = self.gap * 2 + self.panel_w
@@ -261,16 +284,18 @@ class Renderer:
         )
         rows, cols = grid.shape
         cell_px = r_cell * self.scale
-        has_inflation = (
-            inflated_grid is not None and inflated_grid.shape == grid.shape
+        inflation_grid = (
+            inflated_grid
+            if inflated_grid is not None and inflated_grid.shape == grid.shape
+            else None
         )
 
         for r in range(rows):
             for c in range(cols):
                 val = grid[r, c]
                 inflated_occ = (
-                    has_inflation
-                    and inflated_grid[r, c] == config.CELL_OCCUPIED
+                    inflation_grid is not None
+                    and inflation_grid[r, c] == config.CELL_OCCUPIED
                 )
                 if val == config.CELL_UNKNOWN and not inflated_occ:
                     continue

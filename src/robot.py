@@ -1,5 +1,4 @@
-"""
-Stateful differential-drive robot simulation.
+"""Stateful differential-drive robot simulation.
 
 Tracks ground-truth and estimated poses, simulates biased and noisy
 wheel-encoder measurements, and advances motion through kinematics. Optional
@@ -48,6 +47,7 @@ class Robot:
             encoder_bias_left: Left-wheel encoder bias [rad/s].
             seed: Base seed; offset by +1000 so noise stays independent of
                 the world obstacle layout RNG.
+
         """
         self.true_pose = start_position
         self.est_pose = start_position
@@ -80,6 +80,7 @@ class Robot:
 
         Returns:
             True if the true pose moved, False if blocked by a collision.
+
         """
         candidate = forward_kinematics(
             phi_dot_l, phi_dot_r, dt, self.true_pose
@@ -101,6 +102,7 @@ class Robot:
         Returns:
             ``(pos_error_m, heading_error_rad)`` where position error is
             Euclidean distance and heading error is wrapped absolute angle.
+
         """
         true_x, true_y, true_theta = self.true_pose
         est_x, est_y, est_theta = self.est_pose
@@ -121,6 +123,7 @@ class Robot:
 
         Returns:
             Noisy and biased wheel speeds as a float64 NumPy array.
+
         """
         phi_dot_true = np.asarray(phi_dot_true, dtype=np.float64)
         scale = self.encoder_noise_sigma_rel * np.abs(phi_dot_true)
@@ -140,6 +143,7 @@ class Robot:
             phi_dot_l: Measured left wheel angular velocity [rad/s].
             phi_dot_r: Measured right wheel angular velocity [rad/s].
             dt: Timestep duration [s].
+
         """
         self.est_pose = forward_kinematics(
             phi_dot_l, phi_dot_r, dt, self.est_pose

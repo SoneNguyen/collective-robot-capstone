@@ -1,5 +1,4 @@
-"""
-Waypoint-following control for a differential-drive robot.
+"""Waypoint-following control for a differential-drive robot.
 
 Computes motion commands from the estimated pose and active path, then uses
 inverse kinematics to return left and right wheel angular velocities.
@@ -69,6 +68,7 @@ class Controller:
 
         Returns:
             Left and right wheel angular velocities in radians per second.
+
         """
         if not self.path:
             self.waypoint_idx = 0
