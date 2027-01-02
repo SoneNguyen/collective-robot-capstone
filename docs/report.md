@@ -41,7 +41,7 @@ Each unpaused simulation tick in `main()` ([`src/main.py`](../src/main.py)) exec
 
 ![Canonical Sense-Plan-Act Cycle from course lectures](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec_sense_plan_act.png)
 
-*Fig. 1. Reference Sense–Plan–Act (See–Think–Act) architecture taught in the course [3, Slide 3], showing Perception, Localization / Map Building, Cognition / Path Planning, and Motion Control interacting with the Real World Environment.*
+**Fig. 1.** Reference Sense–Plan–Act (See–Think–Act) architecture taught in the course [3, Slide 3], showing Perception, Localization / Map Building, Cognition / Path Planning, and Motion Control interacting with the Real World Environment.
 
 ```mermaid
 flowchart TD
@@ -70,7 +70,7 @@ flowchart TD
     M -. "right panel M_oc & C_obs" .-> V
 ```
 
-*Fig. 2. Realization of Fig. 1 in [`src/main.py`](../src/main.py) with strict belief–truth isolation. Ground-truth coordinates never enter `mapper.py`, `planner.py`, or `controller.py`.*
+**Fig. 2.** Realization of Fig. 1 in [`src/main.py`](../src/main.py) with strict belief–truth isolation. Ground-truth coordinates never enter `mapper.py`, `planner.py`, or `controller.py`.
 
 Three isolation invariants enforce scientific validity [1]:
 
@@ -109,7 +109,7 @@ The simulated base is a **Type (2, 0) differential-drive robot** ($\delta_m = 2$
 
 ![Basic Types of Wheeled Mobile Robots showing Type (2,0) Differential Drive](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec2_robot_types.png)
 
-*Fig. 3. Wheeled mobile robot taxonomy [3, Slide 37]. Our platform corresponds to the Type (2, 0) Differential base ($\delta_M = 2$, $\delta_m = 2$, $\delta_s = 0$): two fixed wheels on a common axis, zero steering wheels.*
+**Fig. 3.** Wheeled mobile robot taxonomy [3, Slide 37]. Our platform corresponds to the Type (2, 0) Differential base ($\delta_M = 2$, $\delta_m = 2$, $\delta_s = 0$): two fixed wheels on a common axis, zero steering wheels.
 
 Using wheel 1 = right ($\dot{\varphi}_r$) and wheel 2 = left ($\dot{\varphi}_l$), `forward_kinematics()` ([`src/kinematics.py`](../src/kinematics.py)) implements the reference model in **Fig. 4**, mapping local body velocity ${}^{R}\dot{p}$ into global inertial frame ${}^{I}\dot{p}$ via $R(\theta)^T$ [3, Slides 14, 17–20]:
 
@@ -133,13 +133,13 @@ Using wheel 1 = right ($\dot{\varphi}_r$) and wheel 2 = left ($\dot{\varphi}_l$)
 \end{aligned}
 ```
 
-*Eq. (1). Differential-drive forward kinematics in robot frame $R$ and inertial frame $I$.*
+**Eq. (1).** Differential-drive forward kinematics in robot frame $R$ and inertial frame $I$.
 
 ![Differential-Drive Forward Kinematics Model from Lecture 2](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec2_forward_kinematics.png)
 
-*Fig. 4. Differential-drive forward kinematics model in body frame $R$ and inertial frame $I$ [3, Slide 20], directly implemented in `forward_kinematics()` (`src/kinematics.py`).*
+**Fig. 4.** Differential-drive forward kinematics model in body frame $R$ and inertial frame $I$ [3, Slide 20], directly implemented in `forward_kinematics()` (`src/kinematics.py`).
 
-Each timestep integrates one Euler step ($x_{t+1} = x_t + v_x \cos\theta_t \, \Delta t$, $y_{t+1} = y_t + v_x \sin\theta_t \, \Delta t$) and wraps heading $\theta_{t+1} = \operatorname{wrap}(\theta_t + \omega \Delta t) \in [-\pi, \pi)$ via `wrap_angle()`. Two limiting regimes follow directly from **Eq. (1)** [3, Slides 17, 19, 33]:
+Each timestep integrates one Euler step ($x_{t+1} = x_t + v_x \cos\theta_t \, \Delta t$, $y_{t+1} = y_t + v_x \sin\theta_t \, \Delta t$) and wraps heading $\theta_{t+1} = \text{wrap}(\theta_t + \omega \Delta t) \in [-\pi, \pi)$ via `wrap_angle()`. Two limiting regimes follow directly from **Eq. (1)** [3, Slides 17, 19, 33]:
 
 - **Straight-line translation** ($\dot{\varphi}_r = \dot{\varphi}_l = \dot{\varphi}$): $\omega = 0$ and $v_x = r\dot{\varphi}$, placing the Instantaneous Center of Rotation (ICR) at $\infty$.
 - **In-place rotation** ($\dot{\varphi}_r = -\dot{\varphi}_l = \dot{\varphi}$): $v_x = 0$ and $\omega = r\dot{\varphi} / l$, placing the ICR at the axle midpoint $P$ ($D = 0$).
@@ -152,7 +152,7 @@ For actuation, `inverse_kinematics()` solves **Eq. (1)** for wheel speeds [3, Sl
 \dot{\varphi}_r = \frac{v_x + \omega l}{r}
 ```
 
-*Eq. (2). Differential-drive inverse kinematics mapping body commands $(v_x, \omega)$ to wheel angular speeds.*
+**Eq. (2).** Differential-drive inverse kinematics mapping body commands $(v_x, \omega)$ to wheel angular speeds.
 
 At $\dot{\varphi}_{\max} = 20.0\text{ rad/s}$, maximum platform speeds are $v_{\max} = 1.0\text{ m/s}$ and $\omega_{\max} = 6.67\text{ rad/s}$. Whenever $\max(\lvert\dot{\varphi}_l\rvert, \lvert\dot{\varphi}_r\rvert) > \dot{\varphi}_{\max}$, both speeds are scaled uniformly by $\dot{\varphi}_{\max} / \max(\lvert\dot{\varphi}_l\rvert, \lvert\dot{\varphi}_r\rvert)$, preserving the ratio $\dot{\varphi}_r / \dot{\varphi}_l$ and therefore the ICR turning radius $D = l \cdot \frac{r\dot{\varphi}_r + r\dot{\varphi}_l}{r\dot{\varphi}_r - r\dot{\varphi}_l}$ [3, Slide 19].
 
@@ -162,7 +162,7 @@ In the robotic sensor classification matrix (**Fig. 5**) [4, Slides 14–16, Tab
 
 ![Sensor classification Table 5.1 from Lecture 3](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec3_sensor_table.png)
 
-*Fig. 5. Sensor taxonomy by sensing objective (`PC` proprioceptive vs. `EC` exteroceptive) and acquisition method (`A` active vs. `P` passive) [4, Slide 15; 10].*
+**Fig. 5.** Sensor taxonomy by sensing objective (`PC` proprioceptive vs. `EC` exteroceptive) and acquisition method (`A` active vs. `P` passive) [4, Slide 15; 10].
 
 `Robot.error_wheel_rates()` ([`src/robot.py`](../src/robot.py)) models both systematic error (constant bias $b_i$) and random error (speed-proportional Gaussian noise) [4, Slides 34–35]:
 
@@ -174,19 +174,19 @@ In the robotic sensor classification matrix (**Fig. 5**) [4, Slides 14–16, Tab
 i \in \{l, r\}
 ```
 
-*Eq. (3). Wheel-encoder measurement error combining constant bias and relative Gaussian noise.*
+**Eq. (3).** Wheel-encoder measurement error combining constant bias and relative Gaussian noise.
 
 A dedicated generator `np.random.default_rng(seed + 1000)` decouples encoder noise from world obstacle seeding. Commanded zero-speed wheels (`0.0 rad/s`) suppress $\epsilon_i$ to `0.0` so bias cannot cause stationary pose creep. During physical contact (`world.check_collision() == True`), `Robot.step()` holds `true_pose` fixed while `update_odometry()` still integrates $(\tilde{\dot{\varphi}}_l, \tilde{\dot{\varphi}}_r)$, faithfully reproducing wheel slip.
 
-Wheel odometry is a **relative positioning** technique (**Fig. 6**) [8, Slides 12, 15–17, 24]. In recursive Bayes filtering terms (**Fig. 7**), `update_odometry()` executes only the **control update (prediction)** $\overline{\operatorname{bel}}(x_t)$ — which monotonically increases pose uncertainty — without an exteroceptive **measurement update (correction)** $\operatorname{bel}(x_t)$ [7, Slides 20, 23–25]. Because orientation errors $\Delta\theta$ rotate every subsequent forward translation, drift grows unboundedly with distance travelled and turns [8, Slides 17, 24].
+Wheel odometry is a **relative positioning** technique (**Fig. 6**) [8, Slides 12, 15–17, 24]. In recursive Bayes filtering terms (**Fig. 7**), `update_odometry()` executes only the **control update (prediction)** $\overline{\text{bel}}(x_t)$ — which monotonically increases pose uncertainty — without an exteroceptive **measurement update (correction)** $\text{bel}(x_t)$ [7, Slides 20, 23–25]. Because orientation errors $\Delta\theta$ rotate every subsequent forward translation, drift grows unboundedly with distance travelled and turns [8, Slides 17, 24].
 
 ![Relative Positioning / Differential-Drive Odometry from Lecture 7](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec7_odometry.png)
 
-*Fig. 6. Relative positioning via differential-drive wheel odometry [8, Slide 16]. Orientation errors $\Delta\vartheta$ compound through $\cos\vartheta_{k-1}$ and $\sin\vartheta_{k-1}$ at every subsequent step.*
+**Fig. 6.** Relative positioning via differential-drive wheel odometry [8, Slide 16]. Orientation errors $\Delta\vartheta$ compound through $\cos\vartheta_{k-1}$ and $\sin\vartheta_{k-1}$ at every subsequent step.
 
 ![Recursive State Estimation Using a Bayes Filter from Lecture 6](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec6_bayes_filter.png)
 
-*Fig. 7. Recursive Bayes filter prediction and correction steps [7, Slide 24]. Pure odometry performs only the top prediction equation, leaving pose uncertainty unbounded.*
+**Fig. 7.** Recursive Bayes filter prediction and correction steps [7, Slide 24]. Pure odometry performs only the top prediction equation, leaving pose uncertainty unbounded.
 
 ### 3.3 Exteroceptive Sensing and 2D Occupancy Grid Mapping (R3)
 
@@ -198,11 +198,11 @@ The belief map follows the discrete metric **2D occupancy grid** formalism (**Fi
 M^{oc} = (w, h, r_{\text{cell}}, o_x, o_y, OC) = (60, 40, 0.20, 0.0, 0.0, OC)
 ```
 
-*Eq. (4). Formal definition of the simulator's 2D metric occupancy grid.*
+**Eq. (4).** Formal definition of the simulator's 2D metric occupancy grid.
 
 ![Metric Maps: 2D Occupancy Grid definition from Lecture 4](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec4_occupancy_grid.png)
 
-*Fig. 8. Formal definition of a metric 2D occupancy grid $M^{oc} = (w, h, r, o_x, o_y, OC)$ [5, Slide 27], instantiated in `OccupancyMapper` (`src/mapper.py`) with three discrete states.*
+**Fig. 8.** Formal definition of a metric 2D occupancy grid $M^{oc} = (w, h, r, o_x, o_y, OC)$ [5, Slide 27], instantiated in `OccupancyMapper` (`src/mapper.py`) with three discrete states.
 
 Cells take three discrete states (`CELL_UNKNOWN = -1`, `CELL_FREE = 0`, `CELL_OCCUPIED = 1`), rendered in gray, white, and black [4, Slide 30]. `OccupancyMapper` ([`src/mapper.py`](../src/mapper.py)) is initialized from `world.get_wall_grid()`, providing static building walls as a global prior while leaving all interior obstacles unknown [5, Slide 20].
 
@@ -214,7 +214,7 @@ x_{\text{end}} = \hat{x} + d_i \cos(\hat{\theta} + \phi_i),
 y_{\text{end}} = \hat{y} + d_i \sin(\hat{\theta} + \phi_i)
 ```
 
-*Eq. (5). Range-beam endpoint projection in the robot's estimated coordinate frame.*
+**Eq. (5).** Range-beam endpoint projection in the robot's estimated coordinate frame.
 
 `OccupancyMapper.bresenham(r0, c0, r1, c1)` traverses all 8-connected cells between $\hat{p}$ and $(x_{\text{end}}, y_{\text{end}})$ using integer-only arithmetic across all octants. Updates execute in two phases: all free-cell traces carve `CELL_UNKNOWN → CELL_FREE` first, and hit endpoints ($d_i < s_{\max} - 10^{-6}$) are stamped `CELL_OCCUPIED` afterward so neighboring beams within one scan cannot cancel detected hits.
 
@@ -226,11 +226,11 @@ Because the robot's footprint is circular, planar C-space $q = (x, y, \theta)$ r
 
 ![Configuration Space definition from Lecture 5](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec5_cspace.png)
 
-*Fig. 9. Configuration space formulation $\mathcal{C}_{\text{obs}} = \{q \in \mathcal{C} : \mathcal{A}(q) \cap \mathcal{O} \neq \emptyset\}$ and $\mathcal{C}_{\text{free}} = \mathcal{C} \setminus \mathcal{C}_{\text{obs}}$ [6, Slide 14], realized via `OccupancyMapper.inflate()`.*
+**Fig. 9.** Configuration space formulation $\mathcal{C}_{\text{obs}} = \{q \in \mathcal{C} : \mathcal{A}(q) \cap \mathcal{O} \neq \emptyset\}$ and $\mathcal{C}_{\text{free}} = \mathcal{C} \setminus \mathcal{C}_{\text{obs}}$ [6, Slide 14], realized via `OccupancyMapper.inflate()`.
 
 ![Deterministic Graph Search Algorithms from Lecture 5](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec5_astar.png)
 
-*Fig. 10. Deterministic graph search algorithms [6, Slide 18]. `plan_path()` implements A\* with $f(n) = g(n) + h(n)$ and an admissible, consistent Octile heuristic.*
+**Fig. 10.** Deterministic graph search algorithms [6, Slide 18]. `plan_path()` implements A\* with $f(n) = g(n) + h(n)$ and an admissible, consistent Octile heuristic.
 
 Using Python's `heapq`, A\* minimizes $f(n) = g(n) + h(n)$ over 8-connected cells:
 
@@ -244,7 +244,7 @@ Using Python's `heapq`, A\* minimizes $f(n) = g(n) + h(n)$ over 8-connected cell
 Path execution in `Controller.compute_control()` ([`src/controller.py`](../src/controller.py)) is a **Proportional (P) controller** (not PID — no integral or derivative terms):
 
 1. Advance `waypoint_idx` when within `WAYPOINT_TOLERANCE = 0.15 m`; halt within `GOAL_TOLERANCE = 0.20 m` of `path[-1]`.
-2. Compute wrapped heading error $\alpha = \operatorname{wrap}(\operatorname{atan2}(y_w - \hat{y}, x_w - \hat{x}) - \hat{\theta})$ and distance $d$.
+2. Compute wrapped heading error $\alpha = \text{wrap}(\text{atan2}(y_w - \hat{y}, x_w - \hat{x}) - \hat{\theta})$ and distance $d$.
 3. Command $\omega = k_\omega \alpha$ (`KP_ANGULAR = 3.8`).
 4. If $\lvert \alpha \rvert > 35^\circ$ (`TURN_IN_PLACE_THRESHOLD`), set $v_x = 0$ (turn in place); otherwise set $v_x = \min(v_{\max}, k_v d)\cos(\alpha)$ (`KP_LINEAR = 3.0`), then convert via **Eq. (2)**.
 5. Halted states (`GOAL REACHED`, `NO PATH`, `STUCK`) skip `robot.step()` and freeze `elapsed_ticks` so trails and timers stop cleanly.
@@ -271,19 +271,19 @@ Tuning proportional gains from initial baseline values (`KP_LINEAR = 1.2`, `KP_A
 
 ![Seed 36 LOW mid-run REPLANNING frame at 4.6 s](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/seed36_low_replan.png)
 
-*Fig. 11. Mid-run online replanning on Seed 36 (`LOW`, `t = 4.6 s`, Replan #4). Left: ground-truth world and rays. Right: robot belief map $M^{oc}$, inflated $\mathcal{C}_{\text{obs}}$ (soft rose), and replanned A\* path (violet).*
+**Fig. 11.** Mid-run online replanning on Seed 36 (`LOW`, `t = 4.6 s`, Replan #4). Left: ground-truth world and rays. Right: robot belief map $M^{oc}$, inflated $\mathcal{C}_{\text{obs}}$ (soft rose), and replanned A\* path (violet).
 
 ![Seed 36 OFF final frame](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/seed36_off.png)
 
-*Fig. 12. Seed 36 `OFF` terminal state (`18.6 s`, `0.00 m` error, `GOAL REACHED`): exact pose alignment and crisp obstacle contours.*
+**Fig. 12.** Seed 36 `OFF` terminal state (`18.6 s`, `0.00 m` error, `GOAL REACHED`): exact pose alignment and crisp obstacle contours.
 
 ![Seed 36 LOW final frame](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/seed36_low.png)
 
-*Fig. 13. Seed 36 `LOW` terminal state (`18.4 s`, `0.27 m` error, 7 replans, `GOAL REACHED`): minor belief–truth offset at goal with slight wall thickening.*
+**Fig. 13.** Seed 36 `LOW` terminal state (`18.4 s`, `0.27 m` error, 7 replans, `GOAL REACHED`): minor belief–truth offset at goal with slight wall thickening.
 
 ![Seed 36 HIGH final frame](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/seed36_high.png)
 
-*Fig. 14. Seed 36 `HIGH` terminal state (`11.3 s`, `1.64 m` position error, `43.8°` heading error, `NO PATH`): drifted obstacle stamps enclose the robot's believed pocket while the true robot sits in open space.*
+**Fig. 14.** Seed 36 `HIGH` terminal state (`11.3 s`, `1.64 m` position error, `43.8°` heading error, `NO PATH`): drifted obstacle stamps enclose the robot's believed pocket while the true robot sits in open space.
 
 ### 4.3 Failure Analysis: Belief vs. Action Under `HIGH` Noise
 
@@ -314,7 +314,7 @@ All four capstone requirements (**R1–R4**) and architectural isolation rules [
 
 ![Linear vs Extended Kalman Filter equations from Lecture 6](https://raw.githubusercontent.com/SoneNguyen/collective-robot-capstone/image/images/lectures/lec6_ekf_comparison.png)
 
-*Fig. 15. Linear vs. Extended Kalman Filter (EKF) equations [7, Slide 38]: adding a landmark measurement update $K_t (z_t - h(\bar{\mu}_t))$ bounds the odometry drift observed in Fig. 14.*
+**Fig. 15.** Linear vs. Extended Kalman Filter (EKF) equations [7, Slide 38]: adding a landmark measurement update $K_t (z_t - h(\bar{\mu}_t))$ bounds the odometry drift observed in Fig. 14.
 
 ### Reproducibility & Demo Controls
 
